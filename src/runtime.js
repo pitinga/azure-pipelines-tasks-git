@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const {randomUUID}=require('node:crypto');
 function input(name, fallback = '') {
   const key = 'INPUT_' + name.replace(/ /g, '_').toUpperCase();
   const value = process.env[key];
@@ -40,10 +41,25 @@ function safePath(value) {
   fs.mkdirSync(path.dirname(filename), {recursive:true});
   return filename;
 }
-function save(filename, content) {
+function save(filename, content, overwrite = false) {
   if (!filename) return;
   const target = safePath(filename);
-  fs.writeFileSync(target, content, {encoding:'utf8',flag:'w',mode:0o600});
+  const inspect = () => {
+    let stat;
+    try { stat=fs.lstatSync(target); } catch(e) { if(e.code==='ENOENT')return; throw e; }
+    if(!stat.isFile() || stat.isSymbolicLink() || stat.nlink!==1) throw new Error('Arquivo de saída não é arquivo regular independente: '+target);
+    if(!overwrite)throw new Error('Arquivo de saída já existe; use overwrite=true para substituí-lo: '+target);
+  };
+  inspect();
+  const temp=path.join(path.dirname(target),'.git-task-report-'+randomUUID()+'.tmp');
+  try {
+    fs.writeFileSync(temp,content,{encoding:'utf8',flag:'wx',mode:0o600});
+    inspect();
+    if(overwrite)fs.renameSync(temp,target);
+    else fs.linkSync(temp,target);
+  } finally {
+    try{fs.unlinkSync(temp);}catch(e){if(e.code!=='ENOENT')throw e;}
+  }
   console.log('Arquivo de saída criado: ' + target);
 }
 function refName(name, kind) {

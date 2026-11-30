@@ -82,3 +82,7 @@ References accept full SHA hashes, `tag:NAME`, `branch:NAME`, `refs/tags/NAME`, 
 - [Report an issue](https://github.com/pitinga/azure-pipelines-tasks-git/issues)
 
 **MIT License.** Independently developed; distinct IDs from historical Tag Artifacts extensions.
+
+## Robustez dos relatórios (1.0.3)
+
+GitCompare e GitChangelog recusam sobrescrever relatórios por padrão. Use `overwrite: true` somente para substituir um arquivo regular independente; links simbólicos e hard links são recusados. A publicação do relatório é atômica. As oito tasks exibem a versão real da task, Node.js, agente e API REST. CI em Linux, Windows e macOS antes do VSIX.

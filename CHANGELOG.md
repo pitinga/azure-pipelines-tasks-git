@@ -1,3 +1,9 @@
+# 1.0.3
+
+- Banner dinâmico em todas as tasks.
+- Relatórios com publicação atômica e sobrescrita somente mediante opt-in.
+- CI multiplataforma Node 24.
+
 # Histórico de versões
 
 ## 1.0.2 — Nome comercial da extensão

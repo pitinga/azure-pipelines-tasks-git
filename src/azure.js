@@ -1,6 +1,6 @@
 'use strict';
 const {sha,refName} = require('./runtime');
-const ZERO='0'.repeat(40);
+const ZERO='0'.repeat(40),API_VERSION='7.1';
 function normalizeAzureAddress(address) {
   let parsed;
   try { parsed=new URL(String(address||'').trim()); }
@@ -53,7 +53,7 @@ class AzureClient {
   }
   async request(method, path, options={}) {
     const qs=new URLSearchParams(options.query||{});
-    qs.set('api-version','7.1');
+    qs.set('api-version',API_VERSION);
     const prefix=options.release ? this.releaseBase : this.base;
     const url=prefix + '/_apis/' + path + '?' + qs.toString();
     let response;
@@ -138,4 +138,4 @@ class AzureClient {
     return this.request('POST',this.git(repo)+'/pullrequests',{body:data});
   }
 }
-module.exports={AzureClient,collectionDetails,normalizeAzureAddress,ZERO};
+module.exports={AzureClient,collectionDetails,normalizeAzureAddress,ZERO,API_VERSION};
