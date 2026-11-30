@@ -46,7 +46,9 @@ test('Git extension preserves existing task GUIDs and API majors',()=>{
 test('Marketplace publication stays manual and does not modify GitHub Releases',()=>{
  const wf=fs.readFileSync(path.join(root,'.github/workflows/publish-marketplace.yml'),'utf8');
  assert.match(wf,/workflow_dispatch:/);
- assert.match(wf,/VS_MARKETPLACE_TOKEN/);
+ assert.doesNotMatch(wf,/VS_MARKETPLACE_TOKEN|legacy-pat|publish-pat/);
+ assert.match(wf,/id-token: write/);
+ assert.match(wf,/default: publish-oidc/);
  assert.match(wf,/name: Publish to Marketplace/);
  assert.doesNotMatch(wf,/gh release (create|edit|upload)/);
 });
