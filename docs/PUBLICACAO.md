@@ -1,8 +1,8 @@
-# Publicação Git Tasks 1.0.0 — Visual Studio Marketplace
+# Publicação Git Tasks — Visual Studio Marketplace
 
-Manifesto público preparado em `main` com `pitinga.azure-pipelines-tasks-git` e `version: 1.0.0`. O campo `public: true` **não realiza upload ao Marketplace**.
+Manifesto público preparado em `main` com `pitinga.azure-pipelines-tasks-git`. O campo `public: true` **não realiza upload ao Marketplace**.
 
-## Publicação autenticada
+## Publicação manual pelo portal (referência histórica de 1.0.0)
 
 1. Abra [Marketplace Publishing Portal](https://marketplace.visualstudio.com/manage) com uma conta autorizada no publisher **pitinga**; confira elegibilidade para publicação pública.
 2. Baixe o artefato `git-tasks-vsix` da execução aprovada da branch `main` em [GitHub Actions](https://github.com/pitinga/azure-pipelines-tasks-git/actions). Extraia o arquivo `pitinga.azure-pipelines-tasks-git-1.0.0.vsix`.
@@ -10,7 +10,7 @@ Manifesto público preparado em `main` com `pitinga.azure-pipelines-tasks-git` e
 4. Faça upload do VSIX, conclua as verificações do portal e aguarde o processamento de segurança da Microsoft.
 5. Confirme a visibilidade pública da extensão, as oito tasks e a atualização na organização GrupoZaffari.
 
-Alternativa: `tfx extension publish --publisher pitinga --vsix .\pitinga.azure-pipelines-tasks-git-1.0.0.vsix --share-with GrupoZaffari`, com autenticação Microsoft Entra ou um PAT de escopo Marketplace (publish). Consulte a [documentação oficial](https://learn.microsoft.com/en-us/azure/devops/extend/publish/command-line?view=azure-devops). Não compartilhe tokens no chat, repositório ou logs.
+O fluxo de publicação automatizado atual utiliza exclusivamente Trusted Publishing (OIDC), descrito abaixo. Não compartilhe tokens no chat, repositório ou logs.
 
 ## Compatibilidade
 
@@ -23,4 +23,4 @@ Para novas alterações, incremente `vss-extension.json` e, quando mudar código
 
 ## Trusted Publishing (1.0.3)
 
-Use o workflow manual publish-marketplace.yml na main com environment marketplace-production. Primeiro configure a confiança OIDC para o publisher e a extensão no Marketplace, depois execute oidc-probe. Somente após aprovação explícita escolha publish-oidc (ou publish-pat como fallback). O workflow baixa o VSIX da GitHub Release aprovada, valida hash, identidade e proveniência, sem reconstruir o artefato. Não altera tags/releases. O probe não comprova permissão de escrita.
+Use o workflow manual `publish-marketplace.yml` na `main` com environment `marketplace-production`. Configure a policy Trusted Publishing no Marketplace para o repositório, arquivo de workflow e environment. O modo padrão `publish-oidc` publica a versão da GitHub Release já aprovada, validando hash, identidade das tasks e proveniência do CI, sem reconstruir o artefato. O modo `oidc-probe` permanece disponível para diagnóstico somente leitura. OIDC é o único método de autenticação do workflow; não requer PAT permanente nem secret de publicação. A publicação é sempre manual, recusa versões duplicadas e não altera tags ou GitHub Releases. O probe não comprova permissão de escrita.
