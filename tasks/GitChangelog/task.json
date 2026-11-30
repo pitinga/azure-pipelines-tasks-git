@@ -13,7 +13,7 @@
   "version": {
     "Major": 1,
     "Minor": 0,
-    "Patch": 3
+    "Patch": 4
   },
   "minimumAgentVersion": "4.265.1",
   "instanceNameFormat": "Gerar Changelog Git",
@@ -75,6 +75,14 @@
       "required": false,
       "defaultValue": "200",
       "helpMarkDown": ""
+    },
+    {
+      "name": "overwrite",
+      "type": "boolean",
+      "label": "Sobrescrever relatório existente",
+      "required": false,
+      "defaultValue": false,
+      "helpMarkDown": "Por padrão, não sobrescreve arquivos. true permite substituir um arquivo regular independente; links simbólicos e hard links são rejeitados."
     }
   ]
 }

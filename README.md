@@ -153,3 +153,7 @@ O nome público foi atualizado para **Git - Tasks for Azure Pipelines**. A ident
 ## GitHub Releases padronizadas
 
 O workflow `.github/workflows/github-release.yml` e independente do Marketplace. Apos CI aprovado na `main`, valida o SHA, a identidade e a licenca do VSIX e publica uma GitHub Release publica (nem draft nem pre-release), com tag `vX.Y.Z` imutavel e VSIX anexado. Reexecucoes preservam releases existentes. O fluxo de Marketplace permanece manual, separado. Historico anterior preservado.
+
+## Robustez dos relatórios (1.0.3)
+
+GitCompare e GitChangelog recusam sobrescrever relatórios por padrão. Use `overwrite: true` somente para substituir um arquivo regular independente; links simbólicos e hard links são recusados. A publicação do relatório é atômica. As oito tasks exibem a versão real da task, Node.js, agente e API REST. CI em Linux, Windows e macOS antes do VSIX.

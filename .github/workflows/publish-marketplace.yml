@@ -1,99 +1,71 @@
-name: Publish Git Tasks to Azure DevOps Marketplace
-
+name: Publish to Marketplace (manual)
 on:
   workflow_dispatch:
     inputs:
-      confirmation:
-        description: 'Digite PUBLICAR para publicar no Marketplace e concluir GitHub Release'
+      mode:
+        description: 'Read-only OIDC probe, OIDC publication, or explicit legacy PAT fallback'
+        type: choice
+        options: [oidc-probe, publish-oidc, publish-pat]
+        default: oidc-probe
         required: true
-        type: string
-
 permissions:
-  contents: write
-
+  contents: read
 concurrency:
-  group: git-tasks-marketplace-production
+  group: marketplace-manual
   cancel-in-progress: false
-
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLICAR'
+  oidc:
+    if: github.ref == 'refs/heads/main' && (inputs.mode == 'oidc-probe' || inputs.mode == 'publish-oidc')
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     environment: marketplace-production
-    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-      - name: Use approved release tag when present
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          version=$(python3 -c 'import json; print(json.load(open("vss-extension.json"))["version"])')
-          tag="v$version"
-          if sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null); then
-            git checkout --detach "$sha"
-            actual=$(python3 -c 'import json; print(json.load(open("vss-extension.json"))["version"])')
-            if [[ "$actual" != "$version" ]]; then
-              echo "::error::Tag $tag contem outra versao."
-              exit 1
-            fi
-            echo "Publicando pacote do commit aprovado: $sha"
-          else
-            echo "Nova versao $tag ainda nao tem tag; sera criada apos publicacao."
-          fi
-      - name: Setup Node 24
-        uses: actions/setup-node@v7
+          persist-credentials: false
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Verify Node 24
-        run: node -e "if (process.versions.node.split('.')[0] !== '24') process.exit(1)"
-      - name: Run tests and build tasks
-        run: |
-          npm test
-          npm run build
-      - name: Create VSIX
-        run: npx --yes tfx-cli@0.24.2 extension create --manifest-globs vss-extension.json --output-path dist
-      - name: Verify VSIX
-        run: |
-          python3 - <<'PY'
-          import glob,json,zipfile
-          files=glob.glob('dist/*.vsix')
-          assert len(files)==1, files
-          with zipfile.ZipFile(files[0]) as z:
-              names=set(z.namelist())
-              assert 'extension.vsixmanifest' in names
-              assert 'extension.vsomanifest' in names
-              assert 'LICENSE' in names, 'MIT LICENSE ausente do VSIX'
-              assert z.read('LICENSE') == open('LICENSE','rb').read(), 'Licença do VSIX divergente'
-              for task in ('GitTag','GitBranch','GitCompare','GitChangelog','GitVerify','GitCommitStatus','GitPullRequest','GitMerge'):
-                  spec=json.loads(z.read(task+'/task.json'))
-                  assert list(spec['execution'])==['Node24']
-                  assert spec['minimumAgentVersion']=='4.265.1'
-          m=json.load(open('vss-extension.json'))
-          assert m['publisher']=='pitinga'
-          assert m['id']=='azure-pipelines-tasks-git'
-          assert m['public'] is True
-          print('VSIX validado:',files[0])
-          PY
-      - name: Publish to Marketplace
-        shell: bash
+      - name: Install and audit locked TFX CLI
+        run: npm run tfx:install
+      - name: Download and verify CI-approved release VSIX
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/download-marketplace-vsix.sh
+      - name: Verify OIDC exchange and TFX read-only authentication
+        if: inputs.mode == 'oidc-probe'
+        run: node .github/scripts/marketplace-oidc-probe.cjs
+      - name: Publish to Marketplace via OIDC (explicit opt-in only)
+        if: inputs.mode == 'publish-oidc'
+        run: node .github/scripts/marketplace-oidc-probe.cjs publish-oidc
+  legacy-pat:
+    if: github.ref == 'refs/heads/main' && inputs.mode == 'publish-pat'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: marketplace-production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install and audit locked TFX CLI
+        run: npm run tfx:install
+      - name: Download and verify CI-approved release VSIX
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/download-marketplace-vsix.sh
+      - name: Submit verified release using explicit legacy PAT
         env:
           VS_MARKETPLACE_TOKEN: ${{ secrets.VS_MARKETPLACE_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$VS_MARKETPLACE_TOKEN" ]]; then
-            echo "::error::Configure VS_MARKETPLACE_TOKEN no environment marketplace-production."
-            exit 1
-          fi
-          package=$(find dist -maxdepth 1 -type f -name '*.vsix' -print -quit)
-          test -n "$package"
-          npx --yes tfx-cli@0.24.2 extension publish \
-            --publisher pitinga \
-            --vsix "$package" \
-            --auth-type pat \
-            --token "$VS_MARKETPLACE_TOKEN"
+        run: node .github/scripts/marketplace-oidc-probe.cjs publish-pat

@@ -73,8 +73,8 @@ async function compare(api) {
       '| Change | File |','| --- | --- |'];
     for(const c of report.changes) lines.push('| '+c.changeType+' | '+c.path.replace(/\|/g,'\\|')+' |');
     if(report.isTruncated)lines.push('','> Resultado limitado a '+max+' alterações.');
-    save(input('outputFile'),lines.join('\n')+'\n');
-  } else if(format==='json')save(input('outputFile'),JSON.stringify(report,null,2)+'\n');
+    save(input('outputFile'),lines.join('\n')+'\n',yes('overwrite'));
+  } else if(format==='json')save(input('outputFile'),JSON.stringify(report,null,2)+'\n',yes('overwrite'));
   else throw new Error('format deve ser json ou markdown.');
   variable('GitCompareAheadCount',report.aheadCount);
   return output('GitCompare',report);
@@ -129,7 +129,7 @@ async function changelog(api) {
   }
   if(ahead>commits.length)lines.push('> Resultado limitado aos primeiros '+commits.length+' de '+ahead+' commits à frente.','','');
   const md=lines.join('\n')+'\n';
-  save(input('outputFile'),md);
+  save(input('outputFile'),md,yes('overwrite'));
   variable('GitChangelogCount',commits.length);
   return output('GitChangelog',{base,target:version,count:commits.length,aheadCount:ahead,
     isTruncated:ahead>commits.length,groups,markdown:input('outputFile')?'saved':md});
