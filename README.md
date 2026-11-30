@@ -157,3 +157,7 @@ O workflow `.github/workflows/github-release.yml` e independente do Marketplace.
 ## Robustez dos relatórios (1.0.3)
 
 GitCompare e GitChangelog recusam sobrescrever relatórios por padrão. Use `overwrite: true` somente para substituir um arquivo regular independente; links simbólicos e hard links são recusados. A publicação do relatório é atômica. As oito tasks exibem a versão real da task, Node.js, agente e API REST. CI em Linux, Windows e macOS antes do VSIX.
+
+### Trusted Publishing (OIDC)
+
+O workflow manual `publish-marketplace.yml`, restrito à `main` e ao environment `marketplace-production`, usa `publish-oidc` como padrão e mantém `oidc-probe` para diagnóstico somente leitura. A credencial temporária é obtida por OIDC; nenhum PAT permanente ou secret é necessário. O VSIX é baixado da GitHub Release aprovada, sem rebuild, com validação de SHA-256, proveniência, identidade das tasks e proteção contra versões duplicadas. A publicação no Marketplace permanece independente das GitHub Releases.
