@@ -9,11 +9,11 @@
     "Build",
     "Release"
   ],
-  "author": "Pitinga",
+  "author": "Abner Pitinga",
   "version": {
     "Major": 1,
     "Minor": 0,
-    "Patch": 4
+    "Patch": 5
   },
   "minimumAgentVersion": "4.265.1",
   "instanceNameFormat": "Gerar Changelog Git",

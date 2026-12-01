@@ -28,8 +28,8 @@ test('Every task contributes to Marketplace and is Node24 only',()=>{
 test('Git extension preserves existing task GUIDs and API majors',()=>{
  const manifest=require('../vss-extension.json');
  assert.equal(manifest.public,true);
- assert.equal(manifest.version,'1.0.3');
- assert.equal(require('../package.json').version,'1.0.3');
+ assert.equal(manifest.version,'1.0.4');
+ assert.equal(require('../package.json').version,'1.0.4');
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.id,'azure-pipelines-tasks-git');
  const ids=['8d52d722-a311-449d-a2b3-7a12dd96a101','8d52d722-a311-449d-a2b3-7a12dd96a102','8d52d722-a311-449d-a2b3-7a12dd96a103','8d52d722-a311-449d-a2b3-7a12dd96a104','8d52d722-a311-449d-a2b3-7a12dd96a105','8d52d722-a311-449d-a2b3-7a12dd96a106','8d52d722-a311-449d-a2b3-7a12dd96a107','8d52d722-a311-449d-a2b3-7a12dd96a108'];
@@ -82,8 +82,17 @@ test('Marketplace extension name is updated without changing IDs or task majors'
  assert.equal(manifest.name,'Git - Tasks for Azure Pipelines');
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.id,'azure-pipelines-tasks-git');
- assert.equal(manifest.version,'1.0.3');
+ assert.equal(manifest.version,'1.0.4');
  const workflow=fs.readFileSync(path.join(root,'.github/scripts/github-release.sh'),'utf8');
  assert.ok(workflow.includes('--title "$name $version"'));
  assert.match(workflow,/require\('\.\/vss-extension\.json'\)\.name/);
+});
+
+test('Git REST task banners share aligned metadata without local Git dependency',()=>{
+ const {versionBanner}=require('../src/runner');
+ const {API_VERSION}=require('../src/azure');
+ const lines=versionBanner([['Azure DevOps REST API',API_VERSION],['Node.js Version',process.versions.node],['Azure Pipelines Agent','4.999.1']]).split('\n');
+ assert.equal(lines[0],'='.repeat(78));assert.equal(lines.at(-1),lines[0]);assert.ok(lines.slice(1,-1).every(line=>line.indexOf(':')===22));
+ assert.doesNotMatch(lines.join('\n'),/Git Path|Git Version|Task Version/);
+ for(const c of require('../vss-extension.json').contributions)assert.equal(require('../tasks/'+c.properties.name+'/task.json').author,'Abner Pitinga');
 });
