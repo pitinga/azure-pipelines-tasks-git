@@ -1,8 +1,8 @@
 {
   "id": "8d52d722-a311-449d-a2b3-7a12dd96a104",
   "name": "GitChangelog",
-  "friendlyName": "Gerar Changelog Git",
-  "description": "Gera notas de versão a partir de commits entre duas referências.",
+  "friendlyName": "Azure Repos Git Changelog",
+  "description": "Gera notas de versão de commits do Azure Repos Git entre duas referências.",
   "helpMarkDown": "Azure Repos Git; CI e Classic Release. Usa token OAuth do job, com descoberta automática quando disponível. Requer agente >= 4.265.1 (Node24).",
   "category": "Utility",
   "visibility": [
@@ -13,7 +13,7 @@
   "version": {
     "Major": 1,
     "Minor": 0,
-    "Patch": 5
+    "Patch": 6
   },
   "minimumAgentVersion": "4.265.1",
   "instanceNameFormat": "Gerar Changelog Git",

@@ -1,10 +1,22 @@
-# 1.0.3
+# Histórico de versões
+
+## 1.0.5 — Identidade Azure Repos Git
+
+- Nome público: **Azure Repos Git - Tasks**; as oito tasks identificam explicitamente Azure Repos Git no nome de exibição e na descrição.
+- README, descrição do Marketplace e guia de publicação revisados para esclarecer a exclusividade do Azure DevOps Services / Azure Repos Git, sem suporte a Git CLI genérico ou outros provedores.
+- Publisher, extension ID, GUIDs, nomes YAML, parâmetros e majors preservados.
+
+## 1.0.4 — Logs e segurança
+
+- Banners padronizados com versões REST API, Node.js e agente; autor unificado.
+- Atualização das dependências TFX glob, minimatch e path-scurry.
+- Trusted Publishing OIDC e GitHub Releases independentes.
+
+## 1.0.3
 
 - Banner dinâmico em todas as tasks.
 - Relatórios com publicação atômica e sobrescrita somente mediante opt-in.
 - CI multiplataforma Node 24.
-
-# Histórico de versões
 
 ## 1.0.2 — Nome comercial da extensão
 

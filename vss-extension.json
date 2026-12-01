@@ -2,9 +2,9 @@
   "manifestVersion": 1,
   "id": "azure-pipelines-tasks-git",
   "publisher": "pitinga",
-  "name": "Git - Tasks for Azure Pipelines",
-  "version": "1.0.4",
-  "description": "Eight Node.js 24 Git tasks for Azure Repos: tags, branches, diffs, changelogs, verification, commit statuses, pull requests and policy-respecting merges.",
+  "name": "Azure Repos Git - Tasks",
+  "version": "1.0.5",
+  "description": "Eight Node.js 24 tasks exclusively for Azure Repos Git in Azure DevOps Services, using REST APIs for tags, branches, comparisons, changelogs, commit statuses and pull requests.",
   "public": true,
   "targets": [
     {
@@ -16,7 +16,7 @@
   ],
   "tags": [
     "git",
-    "Azure Repos",
+    "Azure Repos Git",
     "Node 24",
     "tag",
     "branch",

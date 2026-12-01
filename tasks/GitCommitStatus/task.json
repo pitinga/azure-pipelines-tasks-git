@@ -1,8 +1,8 @@
 {
   "id": "8d52d722-a311-449d-a2b3-7a12dd96a106",
   "name": "GitCommitStatus",
-  "friendlyName": "Publicar Status Git",
-  "description": "Registra o status de implantação ou validação em um commit Azure Repos.",
+  "friendlyName": "Azure Repos Git Commit Status",
+  "description": "Registra o status de implantação ou validação em um commit do Azure Repos Git.",
   "helpMarkDown": "Azure Repos Git; CI e Classic Release. Usa token OAuth do job, com descoberta automática quando disponível. Requer agente >= 4.265.1 (Node24).",
   "category": "Utility",
   "visibility": [
@@ -13,7 +13,7 @@
   "version": {
     "Major": 1,
     "Minor": 0,
-    "Patch": 3
+    "Patch": 4
   },
   "minimumAgentVersion": "4.265.1",
   "instanceNameFormat": "Publicar Status Git",
