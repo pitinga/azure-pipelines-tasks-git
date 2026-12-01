@@ -1,20 +1,23 @@
-# Git - Tasks for Azure Pipelines
+# Azure Repos Git - Tasks
 
-**Eight Node.js 24 tasks for Azure Repos Git**, available for Azure Pipelines YAML builds and Classic Releases.
-Create and verify remote Git references, compare versions, generate release notes and manage pull requests. The tasks use Azure DevOps REST APIs; a local Git checkout is not required.
+**Eight Node.js 24 tasks exclusively for Azure Repos Git in Azure DevOps Services**, available in Azure Pipelines YAML builds and Classic Releases.
+
+Create and verify remote Git references, compare versions, generate release notes and manage pull requests using the Azure DevOps REST API 7.1 and job OAuth identity. No local Git executable, checkout or clone is required. This is not a generic Git CLI integration and does not support GitHub, GitLab, Bitbucket, self-hosted Git servers, TFVC or Azure DevOps Server.
+
+Display names explicitly identify Azure Repos Git; existing YAML identifiers and task GUIDs are unchanged.
 
 ## Included tasks
 
-| Task | Operation |
-| --- | --- |
-| **GitTag@1** | Creates lightweight tags on the source commits of builds or Classic Release artifacts |
-| **GitBranch@1** | Creates remote Git branches |
-| **GitCompare@1** | Compares two Git versions and writes Markdown or JSON |
-| **GitChangelog@1** | Generates Markdown release notes, grouping Features, Fixes and Other commits |
-| **GitVerify@1** | Confirms that a tag or branch points to the expected SHA |
-| **GitCommitStatus@1** | Publishes validation or deployment status on a commit |
-| **GitPullRequest@1** | Creates a pull request without duplicating an existing active one |
-| **GitMerge@1** | Requests a merge of an existing PR with explicit confirmation; branch policies are not bypassed |
+| Display name | YAML task | Operation |
+| --- | --- | --- |
+| Azure Repos Git Tag | **GitTag@1** | Creates lightweight tags on the source commits of builds or Classic Release artifacts |
+| Azure Repos Git Branch | **GitBranch@1** | Creates remote Git branches |
+| Azure Repos Git Compare | **GitCompare@1** | Compares two Git versions and writes Markdown or JSON |
+| Azure Repos Git Changelog | **GitChangelog@1** | Generates Markdown release notes, grouping Features, Fixes and Other commits |
+| Azure Repos Git Verify | **GitVerify@1** | Confirms that a tag or branch points to the expected SHA |
+| Azure Repos Git Commit Status | **GitCommitStatus@1** | Publishes validation or deployment status on a commit |
+| Azure Repos Git Pull Request | **GitPullRequest@1** | Creates a pull request without duplicating an existing active one |
+| Azure Repos Git Merge | **GitMerge@1** | Requests a merge of an existing PR with explicit confirmation; branch policies are not bypassed |
 
 ## YAML build: create and verify a tag
 
@@ -65,7 +68,7 @@ References accept full SHA hashes, `tag:NAME`, `branch:NAME`, `refs/tags/NAME`, 
 
 ## Security and requirements
 
-- **Azure DevOps Services / Azure Repos Git** only; not GitHub repositories or Azure DevOps Server.
+- **Azure DevOps Services / Azure Repos Git** only. No other Git providers, TFVC or Azure DevOps Server.
 - **Node.js 24** task handler; **Azure Pipelines agent 4.265.1+**.
 - Uses the job OAuth identity. The tasks try the internal job token automatically. Where unavailable, map `SYSTEM_ACCESSTOKEN` from `$(System.AccessToken)` to the task. No embedded PAT.
 - Grant the appropriate Azure Repos permissions to the Build Service identity (such as Create tag, Create branch and Contribute to pull requests).
@@ -83,6 +86,6 @@ References accept full SHA hashes, `tag:NAME`, `branch:NAME`, `refs/tags/NAME`, 
 
 **MIT License.** Independently developed; distinct IDs from historical Tag Artifacts extensions.
 
-## Robustez dos relatórios (1.0.3)
+## Report safety and diagnostics
 
-GitCompare e GitChangelog recusam sobrescrever relatórios por padrão. Use `overwrite: true` somente para substituir um arquivo regular independente; links simbólicos e hard links são recusados. A publicação do relatório é atômica. As oito tasks exibem a versão real da task, Node.js, agente e API REST. CI em Linux, Windows e macOS antes do VSIX.
+GitCompare and GitChangelog refuse to overwrite existing reports by default. Set `overwrite: true` only when replacement is intentional; symbolic links and hard links are rejected. Reports are published atomically. Each task displays the Azure DevOps REST API, Node.js and Azure Pipelines agent versions in a consistent banner.
