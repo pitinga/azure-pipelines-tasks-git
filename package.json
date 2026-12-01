@@ -1,8 +1,8 @@
 {
   "name": "azure-pipelines-tasks-git",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
-  "description": "Eight Azure Repos Git pipeline tasks; Node 24 only",
+  "description": "Eight tasks exclusively for Azure Repos Git in Azure DevOps Services; Node 24 only",
   "license": "MIT",
   "engines": {
     "node": ">=24"

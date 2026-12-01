@@ -1,8 +1,8 @@
 {
   "id": "8d52d722-a311-449d-a2b3-7a12dd96a107",
   "name": "GitPullRequest",
-  "friendlyName": "Criar Pull Request Git",
-  "description": "Cria Pull Requests com suporte a draft e idempotência.",
+  "friendlyName": "Azure Repos Git Pull Request",
+  "description": "Cria Pull Requests no Azure Repos Git com suporte a draft e idempotência.",
   "helpMarkDown": "Azure Repos Git; CI e Classic Release. Usa token OAuth do job, com descoberta automática quando disponível. Requer agente >= 4.265.1 (Node24).",
   "category": "Utility",
   "visibility": [
@@ -13,7 +13,7 @@
   "version": {
     "Major": 1,
     "Minor": 0,
-    "Patch": 3
+    "Patch": 4
   },
   "minimumAgentVersion": "4.265.1",
   "instanceNameFormat": "Criar Pull Request Git",
