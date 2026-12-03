@@ -2,8 +2,8 @@
   "id": "8d52d722-a311-449d-a2b3-7a12dd96a104",
   "name": "GitChangelog",
   "friendlyName": "Azure Repos Git Changelog",
-  "description": "Gera notas de versão de commits do Azure Repos Git entre duas referências.",
-  "helpMarkDown": "Azure Repos Git; CI e Classic Release. Usa token OAuth do job, com descoberta automática quando disponível. Requer agente >= 4.265.1 (Node24).",
+  "description": "Generate release notes from Azure Repos Git commits between two references.",
+  "helpMarkDown": "Azure Repos Git; CI and Classic Release. Uses the job OAuth token with automatic discovery where available. Requires agent >= 4.265.1 (Node24).",
   "category": "Utility",
   "visibility": [
     "Build",
@@ -13,10 +13,10 @@
   "version": {
     "Major": 1,
     "Minor": 0,
-    "Patch": 6
+    "Patch": 7
   },
   "minimumAgentVersion": "4.265.1",
-  "instanceNameFormat": "Gerar Changelog Git",
+  "instanceNameFormat": "Generate Git changelog",
   "execution": {
     "Node24": {
       "target": "index.js"
@@ -26,63 +26,63 @@
     {
       "name": "repositoryId",
       "type": "string",
-      "label": "Repository ID Azure Repos (opcional)",
+      "label": "Azure Repos repository ID (optional)",
       "required": false,
-      "helpMarkDown": "Se preenchido, informe também commitSha. Caso contrário usa build ou artefatos de Classic Release."
+      "helpMarkDown": "When provided, also specify commitSha. Otherwise use the build or Classic Release artifacts."
     },
     {
       "name": "commitSha",
       "type": "string",
-      "label": "Commit SHA manual (opcional)",
+      "label": "Manual commit SHA (optional)",
       "required": false,
-      "helpMarkDown": "SHA Git de 40 caracteres; use em conjunto com repositoryId."
+      "helpMarkDown": "40-character Git SHA; use together with repositoryId."
     },
     {
       "name": "artifactAliases",
       "type": "multiLine",
-      "label": "Aliases de artefatos Classic Release (opcional)",
+      "label": "Classic Release artifact aliases (optional)",
       "required": false,
-      "helpMarkDown": "Lista de aliases separados por vírgula, ponto e vírgula ou nova linha. Vazio seleciona todos os artefatos Build/Azure Repos Git; vários commits do mesmo repo devem ser desambiguados."
+      "helpMarkDown": "Comma, semicolon or newline-separated aliases. Empty selects all Azure Repos Git Build artifacts; disambiguate multiple commits in the same repository."
     },
     {
       "name": "baseVersion",
       "type": "string",
-      "label": "Versão inicial (tag:NOME, branch:NOME ou SHA)",
+      "label": "Base version (tag:NAME, branch:NAME or SHA)",
       "required": true,
       "defaultValue": "",
-      "helpMarkDown": ""
+      "helpMarkDown": "Explicit base reference: tag:NAME, branch:NAME, refs/tags/NAME, refs/heads/NAME or full SHA."
     },
     {
       "name": "targetVersion",
       "type": "string",
-      "label": "Versão final (vazio: commit do build/release)",
+      "label": "Target version (empty: build/release commit)",
       "required": false,
       "defaultValue": "",
-      "helpMarkDown": ""
+      "helpMarkDown": "Explicit target reference or the discovered build/release commit when empty."
     },
     {
       "name": "outputFile",
       "type": "string",
-      "label": "Arquivo de relatório Markdown (opcional)",
+      "label": "Report file (optional)",
       "required": false,
       "defaultValue": "",
-      "helpMarkDown": ""
+      "helpMarkDown": "Optional report destination; if omitted, no report file is written."
     },
     {
       "name": "maxCommits",
       "type": "string",
-      "label": "Máximo de commits",
+      "label": "Maximum commits",
       "required": false,
       "defaultValue": "200",
-      "helpMarkDown": ""
+      "helpMarkDown": "Maximum commits included in the changelog (1–500)."
     },
     {
       "name": "overwrite",
       "type": "boolean",
-      "label": "Sobrescrever relatório existente",
+      "label": "Overwrite existing report",
       "required": false,
       "defaultValue": false,
-      "helpMarkDown": "Por padrão, não sobrescreve arquivos. true permite substituir um arquivo regular independente; links simbólicos e hard links são rejeitados."
+      "helpMarkDown": "Existing files are protected by default. true permits replacing only an independent regular file; symbolic and hard links are refused."
     }
   ]
 }

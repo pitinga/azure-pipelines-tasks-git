@@ -90,7 +90,7 @@ class AzureClient {
     if (v.versionType==='commit') {await this.commit(repo,v.version);return v.version.toLowerCase();}
     const ref=await this.ref(repo,refName(v.version,v.versionType==='tag'?'tag':'branch'));
     if(!ref)throw new Error('Git reference not found: '+v.versionType+':'+v.version);
-    if(!sha(ref.objectId))throw new Error('A referência Git não points to um SHA válido.');
+    if(!sha(ref.objectId))throw new Error('Git reference does not point to a valid SHA.');
     return ref.objectId.toLowerCase();
   }
   async createRef(repo,name,commitId,dryRun) {

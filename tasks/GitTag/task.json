@@ -2,8 +2,8 @@
   "id": "8d52d722-a311-449d-a2b3-7a12dd96a101",
   "name": "GitTag",
   "friendlyName": "Azure Repos Git Tag",
-  "description": "Cria tags leves nos commits de builds ou artefatos de Classic Release do Azure Repos Git, sem sobrescrever referências existentes.",
-  "helpMarkDown": "Azure Repos Git; CI e Classic Release. Usa token OAuth do job, com descoberta automática quando disponível. Requer agente >= 4.265.1 (Node24).",
+  "description": "Create lightweight Azure Repos Git tags on build or Classic Release artifact commits without overwriting existing references.",
+  "helpMarkDown": "Azure Repos Git; CI and Classic Release. Uses the job OAuth token with automatic discovery where available. Requires agent >= 4.265.1 (Node24).",
   "category": "Utility",
   "visibility": [
     "Build",
@@ -13,10 +13,10 @@
   "version": {
     "Major": 1,
     "Minor": 0,
-    "Patch": 4
+    "Patch": 5
   },
   "minimumAgentVersion": "4.265.1",
-  "instanceNameFormat": "Criar Tag Git",
+  "instanceNameFormat": "Create Git tag",
   "execution": {
     "Node24": {
       "target": "index.js"
@@ -26,63 +26,63 @@
     {
       "name": "repositoryId",
       "type": "string",
-      "label": "Repository ID Azure Repos (opcional)",
+      "label": "Azure Repos repository ID (optional)",
       "required": false,
-      "helpMarkDown": "Se preenchido, informe também commitSha. Caso contrário usa build ou artefatos de Classic Release."
+      "helpMarkDown": "When provided, also specify commitSha. Otherwise use the build or Classic Release artifacts."
     },
     {
       "name": "commitSha",
       "type": "string",
-      "label": "Commit SHA manual (opcional)",
+      "label": "Manual commit SHA (optional)",
       "required": false,
-      "helpMarkDown": "SHA Git de 40 caracteres; use em conjunto com repositoryId."
+      "helpMarkDown": "40-character Git SHA; use together with repositoryId."
     },
     {
       "name": "artifactAliases",
       "type": "multiLine",
-      "label": "Aliases de artefatos Classic Release (opcional)",
+      "label": "Classic Release artifact aliases (optional)",
       "required": false,
-      "helpMarkDown": "Lista de aliases separados por vírgula, ponto e vírgula ou nova linha. Vazio seleciona todos os artefatos Build/Azure Repos Git; vários commits do mesmo repo devem ser desambiguados."
+      "helpMarkDown": "Comma, semicolon or newline-separated aliases. Empty selects all Azure Repos Git Build artifacts; disambiguate multiple commits in the same repository."
     },
     {
       "name": "tagName",
       "type": "string",
-      "label": "Nome da tag (vazio: nome da release)",
+      "label": "Tag name (empty: release name)",
       "required": false,
       "defaultValue": "",
-      "helpMarkDown": "Ex.: v1.2.3. Sem nome usa Release.ReleaseName ou Build.BuildNumber."
+      "helpMarkDown": "Example: v1.2.3. Empty uses Release.ReleaseName or Build.BuildNumber."
     },
     {
       "name": "searchRegex",
       "type": "string",
-      "label": "Expressão regular opcional",
+      "label": "Optional regular expression",
       "required": false,
       "defaultValue": "",
-      "helpMarkDown": ""
+      "helpMarkDown": "Optional regular expression applied to the release/build name."
     },
     {
       "name": "regexFlags",
       "type": "string",
-      "label": "Flags regex",
+      "label": "Regular expression flags",
       "required": false,
       "defaultValue": "g",
-      "helpMarkDown": ""
+      "helpMarkDown": "Flags for the regular expression."
     },
     {
       "name": "replacePattern",
       "type": "string",
-      "label": "Padrão de substituição",
+      "label": "Replacement pattern",
       "required": false,
       "defaultValue": "",
-      "helpMarkDown": ""
+      "helpMarkDown": "Replacement pattern for the regular expression."
     },
     {
       "name": "dryRun",
       "type": "boolean",
-      "label": "Simular sem gravar",
+      "label": "Simulate without writing",
       "required": false,
       "defaultValue": "false",
-      "helpMarkDown": ""
+      "helpMarkDown": "Validate and simulate without making remote changes."
     }
   ]
 }
