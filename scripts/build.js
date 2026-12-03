@@ -49,6 +49,6 @@ for(const task of taskNames) {
   fs.writeFileSync(path.join(out,'icon.png'),png);
   const config=JSON.parse(fs.readFileSync(path.join(out,'task.json'),'utf8'));
   if(Object.keys(config.execution).join()!=='Node24'||config.minimumAgentVersion!=='4.265.1')
-    throw new Error('Task não é Node24: '+task);
+    throw new Error('Task does not use Node24: '+task);
   console.log('Prepared '+task+' (Node24)');
 }

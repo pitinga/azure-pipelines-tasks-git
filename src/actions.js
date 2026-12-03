@@ -38,14 +38,14 @@ async function branch(api) {
 async function verify(api) {
   const target=await one(api,opts());
   const kind=input('refType','tag');
-  if(!['tag','branch'].includes(kind))throw new Error('refType deve ser tag ou branch');
+  if(!['tag','branch'].includes(kind))throw new Error('refType must be tag or branch');
   const name=refName(required('refName'),kind);
   const expected=input('expectedSha') || target.commit;
-  if(!sha(expected))throw new Error('expectedSha deve conter 40 caracteres hexadecimais.');
+  if(!sha(expected))throw new Error('expectedSha must contain 40 hexadecimal characters.');
   const current=await api.ref(target.repo,name);
-  if(!current)throw new Error('Ref não existe: '+name);
+  if(!current)throw new Error('Ref does not exist: '+name);
   if(current.objectId.toLowerCase()!==expected.toLowerCase()) {
-    throw new Error(name+' aponta para '+current.objectId+', esperado '+expected);
+    throw new Error(name+' points to '+current.objectId+', expected '+expected);
   }
   variable('GitVerifiedSha',expected);
   return output('GitVerify',{name,expected,match:true,repositoryId:target.repo});
@@ -72,10 +72,10 @@ async function compare(api) {
       '- Commits ahead: '+report.aheadCount,'- Commits behind: '+report.behindCount,'',
       '| Change | File |','| --- | --- |'];
     for(const c of report.changes) lines.push('| '+c.changeType+' | '+c.path.replace(/\|/g,'\\|')+' |');
-    if(report.isTruncated)lines.push('','> Resultado limitado a '+max+' alterações.');
+    if(report.isTruncated)lines.push('','> Results limited to '+max+' changes.');
     save(input('outputFile'),lines.join('\n')+'\n',yes('overwrite'));
   } else if(format==='json')save(input('outputFile'),JSON.stringify(report,null,2)+'\n',yes('overwrite'));
-  else throw new Error('format deve ser json ou markdown.');
+  else throw new Error('format must be json or markdown.');
   variable('GitCompareAheadCount',report.aheadCount);
   return output('GitCompare',report);
 }
@@ -99,35 +99,35 @@ async function changelog(api) {
   // aheadCount and request target history independently instead.
   const diff=await api.diff(target.repo,base,version,1);
   const ahead=diff?.aheadCount;
-  if(!Number.isSafeInteger(ahead)||ahead<0)throw new Error('GitChangelog: comparação não retornou aheadCount válido.');
+  if(!Number.isSafeInteger(ahead)||ahead<0)throw new Error('GitChangelog: comparison did not return a valid aheadCount.');
   const requested=Math.min(limit,ahead);
   let commits=[];
   if(requested>0) {
     const raw=await api.commits(target.repo,version,requested);
     const fetched=Array.isArray(raw)?raw:raw?.value;
     if(!Array.isArray(fetched)||fetched.length<requested) {
-      throw new Error('GitChangelog: histórico retornou '+(Array.isArray(fetched)?fetched.length:'dados inválidos')+' commit(s), esperado(s) '+requested+'. Relatório não gerado.');
+      throw new Error('GitChangelog: history returned '+(Array.isArray(fetched)?fetched.length:'invalid data')+' commit(s), expected '+requested+'. Report not generated.');
     }
     commits=fetched.slice(0,requested);
     if(commits.some(c=>!sha(c.commitId))) {
-      throw new Error('GitChangelog: histórico contém commitId ausente ou inválido.');
+      throw new Error('GitChangelog: history contains a missing or invalid commitId.');
     }
     // For explicit SHA targets, the first item must be the exact target,
     // not a stale branch HEAD or a different part of the history.
     if(sha(version)&&commits[0].commitId.toLowerCase()!==version.toLowerCase()) {
-      throw new Error('GitChangelog: o primeiro commit retornado difere do SHA de destino.');
+      throw new Error('GitChangelog: first returned commit differs from target SHA.');
     }
   }
   const groups=groupCommits(commits);
   const lines=['# Changelog','','**Base:** '+base+'  ','**Target:** '+version,''];
-  if(!commits.length)lines.push('_Nenhum commit novo entre as versões._','');
+  if(!commits.length)lines.push('_No new commits between versions._','');
   for(const [group,items] of Object.entries(groups)) {
     if(!items.length)continue;
     lines.push('## '+group,'');
     for(const c of items)lines.push('- '+c.message+' ('+(c.sha?c.sha.slice(0,8):'no SHA')+')');
     lines.push('');
   }
-  if(ahead>commits.length)lines.push('> Resultado limitado aos primeiros '+commits.length+' de '+ahead+' commits à frente.','','');
+  if(ahead>commits.length)lines.push('> Results limited to the first '+commits.length+' of '+ahead+' commits ahead.','','');
   const md=lines.join('\n')+'\n';
   save(input('outputFile'),md,yes('overwrite'));
   variable('GitChangelogCount',commits.length);
@@ -138,14 +138,14 @@ async function status(api) {
   const target=await one(api,opts());
   const state=input('state','succeeded');
   if(!['succeeded','failed','pending','error','notApplicable'].includes(state)) {
-    throw new Error('state inválido.');
+    throw new Error('Invalid state.');
   }
   const name=required('statusName');
-  if(name.length>100)throw new Error('statusName muito longo.');
+  if(name.length>100)throw new Error('statusName is too long.');
   const genre=input('statusGenre','deployment');
   const description=input('description','Git Tasks for Azure Pipelines').slice(0,255);
   const url=input('targetUrl');
-  if(url && (!/^https:\/\//i.test(url)||url.length>2048))throw new Error('targetUrl deve ser HTTPS.');
+  if(url && (!/^https:\/\//i.test(url)||url.length>2048))throw new Error('targetUrl must use HTTPS.');
   const body={state,description,context:{name,genre}};
   if(url)body.targetUrl=url;
   if(yes('dryRun'))return output('GitCommitStatus',{status:'dry-run',repo:target.repo,commit:target.commit,body});
@@ -155,16 +155,16 @@ async function status(api) {
 function reviewers(value) {
   if(!value.trim())return [];
   return value.split(/[,\n;]/).map(s=>s.trim()).filter(Boolean).map(id=>{
-    if(!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id))throw new Error('reviewers: informe IDs GUID do Azure DevOps.');
+    if(!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id))throw new Error('reviewers: provide Azure DevOps GUIDs.');
     return {id};
   });
 }
 async function pr(api) {
   const target=await one(api,opts());
   const source=refName(required('sourceBranch'),'branch'),destination=refName(required('targetBranch'),'branch');
-  if(source===destination)throw new Error('Branch origem e destino devem ser diferentes.');
+  if(source===destination)throw new Error('Source and target branches must differ.');
   await Promise.all([api.ref(target.repo,source),api.ref(target.repo,destination)]).then(values=>{
-    if(values.some(v=>!v))throw new Error('Branch origem ou destino não encontrado.');
+    if(values.some(v=>!v))throw new Error('Source or target branch not found.');
   });
   const active=await api.prs(target.repo,source,destination);
   if(active.length)return output('GitPullRequest',{status:'existing',pullRequestId:active[0].pullRequestId,url:active[0].url});
@@ -179,15 +179,15 @@ async function pr(api) {
 async function merge(api) {
   const target=await one(api,opts());
   const source=refName(required('sourceBranch'),'branch'),destination=refName(required('targetBranch'),'branch');
-  if(source===destination)throw new Error('Branches devem ser diferentes.');
+  if(source===destination)throw new Error('Branches must differ.');
   const found=await api.prs(target.repo,source,destination);
-  if(found.length!==1)throw new Error('GitMerge exige exatamente um PR ativo da origem para o destino. Use GitPullRequest primeiro.');
+  if(found.length!==1)throw new Error('GitMerge requires exactly one active PR from source to target. Run GitPullRequest first.');
   const pr=found[0];
   const strategy=input('mergeStrategy','noFastForward');
-  if(!['noFastForward','squash','rebase','rebaseMerge'].includes(strategy))throw new Error('Estratégia de merge inválida.');
+  if(!['noFastForward','squash','rebase','rebaseMerge'].includes(strategy))throw new Error('Invalid merge strategy.');
   if(yes('dryRun'))return output('GitMerge',{status:'dry-run',pullRequestId:pr.pullRequestId,strategy});
-  if(!yes('confirmMerge'))throw new Error('Defina confirmMerge=true para solicitar a conclusão do PR. A task nunca ignora políticas.');
-  if(!pr.lastMergeSourceCommit?.commitId)throw new Error('PR sem lastMergeSourceCommit; aguarde as validações.');
+  if(!yes('confirmMerge'))throw new Error('Set confirmMerge=true to request PR completion. The task never bypasses policies.');
+  if(!pr.lastMergeSourceCommit?.commitId)throw new Error('PR lacks lastMergeSourceCommit; wait for validation.');
   const result=await api.request('PATCH',api.git(target.repo)+'/pullrequests/'+pr.pullRequestId,{
     body:{status:'completed',lastMergeSourceCommit:{commitId:pr.lastMergeSourceCommit.commitId},
       completionOptions:{mergeStrategy:strategy,deleteSourceBranch:false,bypassPolicy:false,transitionWorkItems:false}}
