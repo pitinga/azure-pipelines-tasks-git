@@ -4,10 +4,10 @@ const ZERO='0'.repeat(40),API_VERSION='7.1';
 function normalizeAzureAddress(address) {
   let parsed;
   try { parsed=new URL(String(address||'').trim()); }
-  catch { throw new Error('URL da coleção Azure DevOps ausente ou inválida.'); }
+  catch { throw new Error('Azure DevOps collection URL is missing or invalid.'); }
   const hostname=parsed.hostname.toLowerCase();
   if(parsed.protocol!=='https:' || parsed.username || parsed.password || parsed.port) {
-    throw new Error('Somente URLs HTTPS oficiais do Azure DevOps Services são suportadas.');
+    throw new Error('Only official Azure DevOps Services HTTPS URLs are supported.');
   }
   let organization,base,releaseBase;
   // Classic Releases can expose vsrm.dev.azure.com (or *.vsrm.visualstudio.com)
@@ -16,13 +16,13 @@ function normalizeAzureAddress(address) {
   if(hostname==='dev.azure.com' || hostname==='vsrm.dev.azure.com') {
     organization=parsed.pathname.split('/').filter(Boolean)[0];
     if(!organization || !/^[a-z0-9-]+$/i.test(organization)) {
-      throw new Error('Organização não encontrada na URI Azure DevOps.');
+      throw new Error('Organization not found in Azure DevOps URI.');
     }
     base='https://dev.azure.com/' + organization;
     releaseBase='https://vsrm.dev.azure.com/' + organization;
   } else {
     const legacy=hostname.match(/^([a-z0-9-]+)(?:\.vsrm)?\.visualstudio\.com$/);
-    if(!legacy)throw new Error('Host Azure DevOps não suportado: '+hostname+'. Use a URL da coleção oficial.');
+    if(!legacy)throw new Error('Unsupported Azure DevOps host: '+hostname+'. Use the official collection URL.');
     organization=legacy[1];
     base='https://' + organization + '.visualstudio.com';
     releaseBase='https://' + organization + '.vsrm.visualstudio.com';
@@ -38,10 +38,10 @@ function collectionDetails(env=process.env) {
   const project=env.SYSTEM_TEAMPROJECTID || env.SYSTEM_TEAMPROJECT;
   const token=env.SYSTEM_ACCESSTOKEN || env.ENDPOINT_AUTH_PARAMETER_SYSTEMVSSCONNECTION_ACCESSTOKEN;
   if(!address || !project) {
-    throw new Error('URI da coleção e/ou SYSTEM_TEAMPROJECT não disponíveis na task.');
+    throw new Error('Collection URI and/or SYSTEM_TEAMPROJECT are unavailable in the task.');
   }
   const {base,releaseBase,organization}=normalizeAzureAddress(address);
-  if(!token)throw new Error('Token OAuth não disponível. Verifique o acesso ao token OAuth no Agent Job da Classic Release.');
+  if(!token)throw new Error('OAuth token unavailable. Check OAuth token access in the Classic Release Agent Job.');
   return {base,releaseBase,project,organization,token};
 }
 class AzureClient {
@@ -64,7 +64,7 @@ class AzureClient {
         signal:AbortSignal.timeout(30000)
       });
     } catch(err) {
-      throw new Error('Falha de conexão Azure DevOps ('+method+' '+path+'): '+err.message);
+      throw new Error('Azure DevOps connection failure ('+method+' '+path+'): '+err.message);
     }
     const text=await response.text();
     if(!response.ok) {
@@ -74,7 +74,7 @@ class AzureClient {
     }
     return text ? JSON.parse(text) : {};
   }
-  git(repo) {if(!repo)throw new Error('Repository ID não definido.');return 'git/repositories/'+encodeURIComponent(repo);}
+  git(repo) {if(!repo)throw new Error('Repository ID not set.');return 'git/repositories/'+encodeURIComponent(repo);}
   async ref(repo,name) {
     const type=name.startsWith('refs/tags/')?'tags/':'heads/';
     const fragment=name.slice(5);
@@ -82,29 +82,29 @@ class AzureClient {
     return (resp.value||[]).find(x=>x.name===name)||null;
   }
   async commit(repo,id) {
-    if(!sha(id))throw new Error('SHA deve ter 40 caracteres hexadecimais.');
+    if(!sha(id))throw new Error('SHA must contain 40 hexadecimal characters.');
     return this.request('GET',this.git(repo)+'/commits/'+id);
   }
   async resolve(repo,version) {
     const v=typeof version==='string' ? require('./runtime').versionInput(version):version;
     if (v.versionType==='commit') {await this.commit(repo,v.version);return v.version.toLowerCase();}
     const ref=await this.ref(repo,refName(v.version,v.versionType==='tag'?'tag':'branch'));
-    if(!ref)throw new Error('Referência Git não encontrada: '+v.versionType+':'+v.version);
-    if(!sha(ref.objectId))throw new Error('A referência Git não aponta para um SHA válido.');
+    if(!ref)throw new Error('Git reference not found: '+v.versionType+':'+v.version);
+    if(!sha(ref.objectId))throw new Error('Git reference does not point to a valid SHA.');
     return ref.objectId.toLowerCase();
   }
   async createRef(repo,name,commitId,dryRun) {
-    if(!sha(commitId))throw new Error('Commit SHA inválido.');
+    if(!sha(commitId))throw new Error('Invalid commit SHA.');
     await this.commit(repo,commitId);
     const exists=await this.ref(repo,name);
     if(exists) {
       if(exists.objectId.toLowerCase()===commitId.toLowerCase())return {status:'unchanged',name,commit:commitId};
-      throw new Error('Ref já existe e aponta para outro commit: '+name+' ('+exists.objectId+'). Nenhuma alteração realizada.');
+      throw new Error('Ref already exists and points to another commit: '+name+' ('+exists.objectId+'). No changes made.');
     }
     if(dryRun)return {status:'dry-run',name,commit:commitId};
     const result=await this.request('POST',this.git(repo)+'/refs',{body:[{name,oldObjectId:ZERO,newObjectId:commitId}]});
     const update=Array.isArray(result)?result[0]:(result.value||[])[0];
-    if(!update || !update.success)throw new Error('Falha ao criar '+name+': '+String(update?.updateStatus||update?.customMessage||'resposta desconhecida'));
+    if(!update || !update.success)throw new Error('Failed to create '+name+': '+String(update?.updateStatus||update?.customMessage||'unknown response'));
     return {status:'created',name,commit:commitId};
   }
   async diff(repo,base,target,max) {

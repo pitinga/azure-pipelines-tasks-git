@@ -11,12 +11,12 @@ function versionBanner(fields){
  return [divider,...fields.map(([label,value])=>label.padEnd(21)+' : '+safe(value)),divider].join('\n');
 }
 async function run(task) {
-  if(!Object.hasOwn(tasks,task))throw new Error('Task desconhecida: '+task);
+  if(!Object.hasOwn(tasks,task))throw new Error('Unknown task: '+task);
   try {
     console.log(versionBanner([['Azure DevOps REST API',API_VERSION],['Node.js Version',process.versions.node],['Azure Pipelines Agent',process.env.AGENT_VERSION||'unknown']]));
     const api=new AzureClient();
     await require('./actions')[tasks[task]](api);
-    finish(true,task+' concluída.');
+    finish(true,task+' completed.');
   } catch(err) {
     const message=String(err && err.message || err);
     issue('error',message);

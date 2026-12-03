@@ -2,8 +2,8 @@
   "id": "8d52d722-a311-449d-a2b3-7a12dd96a108",
   "name": "GitMerge",
   "friendlyName": "Azure Repos Git Merge",
-  "description": "Solicita conclusão de Pull Request no Azure Repos Git, respeitando políticas de branch e confirmação.",
-  "helpMarkDown": "Azure Repos Git; CI e Classic Release. Usa token OAuth do job, com descoberta automática quando disponível. Requer agente >= 4.265.1 (Node24).",
+  "description": "Request Azure Repos Git pull request completion with branch policy and confirmation enforcement.",
+  "helpMarkDown": "Azure Repos Git; CI and Classic Release. Uses the job OAuth token with automatic discovery where available. Requires agent >= 4.265.1 (Node24).",
   "category": "Utility",
   "visibility": [
     "Build",
@@ -13,10 +13,10 @@
   "version": {
     "Major": 1,
     "Minor": 0,
-    "Patch": 4
+    "Patch": 5
   },
   "minimumAgentVersion": "4.265.1",
-  "instanceNameFormat": "Concluir Merge por PR",
+  "instanceNameFormat": "Complete Git pull request",
   "execution": {
     "Node24": {
       "target": "index.js"
@@ -26,47 +26,47 @@
     {
       "name": "repositoryId",
       "type": "string",
-      "label": "Repository ID Azure Repos (opcional)",
+      "label": "Azure Repos repository ID (optional)",
       "required": false,
-      "helpMarkDown": "Se preenchido, informe também commitSha. Caso contrário usa build ou artefatos de Classic Release."
+      "helpMarkDown": "When provided, also specify commitSha. Otherwise use the build or Classic Release artifacts."
     },
     {
       "name": "commitSha",
       "type": "string",
-      "label": "Commit SHA manual (opcional)",
+      "label": "Manual commit SHA (optional)",
       "required": false,
-      "helpMarkDown": "SHA Git de 40 caracteres; use em conjunto com repositoryId."
+      "helpMarkDown": "40-character Git SHA; use together with repositoryId."
     },
     {
       "name": "artifactAliases",
       "type": "multiLine",
-      "label": "Aliases de artefatos Classic Release (opcional)",
+      "label": "Classic Release artifact aliases (optional)",
       "required": false,
-      "helpMarkDown": "Lista de aliases separados por vírgula, ponto e vírgula ou nova linha. Vazio seleciona todos os artefatos Build/Azure Repos Git; vários commits do mesmo repo devem ser desambiguados."
+      "helpMarkDown": "Comma, semicolon or newline-separated aliases. Empty selects all Azure Repos Git Build artifacts; disambiguate multiple commits in the same repository."
     },
     {
       "name": "sourceBranch",
       "type": "string",
-      "label": "Branch de origem",
+      "label": "Source branch",
       "required": true,
       "defaultValue": "",
-      "helpMarkDown": ""
+      "helpMarkDown": "Source branch name or full refs/heads reference."
     },
     {
       "name": "targetBranch",
       "type": "string",
-      "label": "Branch de destino",
+      "label": "Target branch",
       "required": true,
       "defaultValue": "",
-      "helpMarkDown": ""
+      "helpMarkDown": "Target branch name or full refs/heads reference."
     },
     {
       "name": "mergeStrategy",
       "type": "pickList",
-      "label": "Estratégia",
+      "label": "Merge strategy",
       "required": false,
       "defaultValue": "noFastForward",
-      "helpMarkDown": "",
+      "helpMarkDown": "Azure Repos pull request completion strategy.",
       "options": {
         "noFastForward": "noFastForward",
         "squash": "squash",
@@ -77,18 +77,18 @@
     {
       "name": "confirmMerge",
       "type": "boolean",
-      "label": "Confirmar conclusão do PR (necessário)",
+      "label": "Confirm PR completion (required for merge)",
       "required": false,
       "defaultValue": "false",
-      "helpMarkDown": ""
+      "helpMarkDown": "Must be true for actual PR completion. Branch policies are never bypassed."
     },
     {
       "name": "dryRun",
       "type": "boolean",
-      "label": "Simular sem gravar",
+      "label": "Simulate without writing",
       "required": false,
       "defaultValue": "false",
-      "helpMarkDown": ""
+      "helpMarkDown": "Validate and simulate without making remote changes."
     }
   ]
 }

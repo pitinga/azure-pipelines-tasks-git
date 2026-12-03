@@ -9,17 +9,17 @@ function input(name, fallback = '') {
 }
 function required(name) {
   const value = input(name);
-  if (!value) throw new Error('Informe o parâmetro obrigatório ' + name + '.');
+  if (!value) throw new Error('Provide required parameter ' + name + '.');
   return value;
 }
 function yes(name, fallback = false) {
   const val = input(name, String(fallback)).toLowerCase();
-  if (!['true', 'false'].includes(val)) throw new Error('Parâmetro booleano inválido: ' + name);
+  if (!['true', 'false'].includes(val)) throw new Error('Invalid boolean parameter: ' + name);
   return val === 'true';
 }
 function number(name, fallback, max = 500) {
   const val = Number(input(name, String(fallback)));
-  if (!Number.isSafeInteger(val) || val < 1 || val > max) throw new Error('Número fora do intervalo em ' + name);
+  if (!Number.isSafeInteger(val) || val < 1 || val > max) throw new Error('Number out of range for ' + name);
   return val;
 }
 function commandEscape(value) {
@@ -27,7 +27,7 @@ function commandEscape(value) {
     .replace(/;/g,'%3B').replace(/]/g,'%5D');
 }
 function variable(name, value) {
-  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) throw new Error('Nome de variável inválido.');
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) throw new Error('Invalid variable name.');
   console.log('##vso[task.setvariable variable=' + name + ';]' + commandEscape(value));
 }
 function issue(type, message) {
@@ -47,8 +47,8 @@ function save(filename, content, overwrite = false) {
   const inspect = () => {
     let stat;
     try { stat=fs.lstatSync(target); } catch(e) { if(e.code==='ENOENT')return; throw e; }
-    if(!stat.isFile() || stat.isSymbolicLink() || stat.nlink!==1) throw new Error('Arquivo de saída não é arquivo regular independente: '+target);
-    if(!overwrite)throw new Error('Arquivo de saída já existe; use overwrite=true para substituí-lo: '+target);
+    if(!stat.isFile() || stat.isSymbolicLink() || stat.nlink!==1) throw new Error('Output is not an independent regular file: '+target);
+    if(!overwrite)throw new Error('Output file already exists; use overwrite=true to replace it: '+target);
   };
   inspect();
   const temp=path.join(path.dirname(target),'.git-task-report-'+randomUUID()+'.tmp');
@@ -60,7 +60,7 @@ function save(filename, content, overwrite = false) {
   } finally {
     try{fs.unlinkSync(temp);}catch(e){if(e.code!=='ENOENT')throw e;}
   }
-  console.log('Arquivo de saída criado: ' + target);
+  console.log('Output file created: ' + target);
 }
 function refName(name, kind) {
   const prefix = kind === 'tag' ? 'refs/tags/' : 'refs/heads/';
@@ -70,7 +70,7 @@ function refName(name, kind) {
       short.startsWith('/') || short.startsWith('.') || short.includes('..') ||
       short.includes('@{') || short.includes('//') || /[\x00-\x20~^:?*[\]\\]/.test(short) ||
       short.split('/').some(s=>!s || s.startsWith('.') || s.endsWith('.lock'))) {
-    throw new Error('Nome de ' + kind + ' inválido: ' + raw);
+    throw new Error('Invalid ' + kind + ' name: ' + raw);
   }
   return prefix + short;
 }
@@ -81,18 +81,18 @@ function versionInput(value) {
   if (v.startsWith('refs/heads/')) return {version:v.slice(11),versionType:'branch'};
   if (v.startsWith('tag:')) return {version:v.slice(4),versionType:'tag'};
   if (v.startsWith('branch:')) return {version:v.slice(7),versionType:'branch'};
-  throw new Error('Use SHA completo, refs/tags/NOME, refs/heads/NOME, tag:NOME ou branch:NOME.');
+  throw new Error('Use a full SHA, refs/tags/NAME, refs/heads/NAME, tag:NAME or branch:NAME.');
 }
 const sha = v => /^[a-f0-9]{40}$/i.test(String(v||''));
 function tagFromRelease(value, search, flags, replacement) {
   const original=String(value||'').trim();
-  if (!original) throw new Error('Nome da release não encontrado. Informe tagName.');
+  if (!original) throw new Error('Release name not found. Specify tagName.');
   if (search) {
     if (search.length > 300 || flags.length > 5 || !/^[gimsuy]*$/.test(flags)) {
-      throw new Error('Expressão regular/flags inválidos.');
+      throw new Error('Invalid regular expression or flags.');
     }
     const regex=new RegExp(search, flags);
-    if (!regex.test(original)) throw new Error('O nome da release não corresponde a searchRegex.');
+    if (!regex.test(original)) throw new Error('Release name does not match searchRegex.');
     return original.replace(new RegExp(search, flags), replacement);
   }
   return original.replace(/\s+/g,'-');

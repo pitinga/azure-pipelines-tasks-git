@@ -44,7 +44,7 @@ test('task manifests contain 8 unique Node24-only handlers',()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'vss-extension.json')));
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.public,true);
- assert.equal(manifest.version,'1.0.5');
+ assert.equal(manifest.version,'1.0.6');
  assert.equal(manifest.contributions.length,8);
 });
 test('validates Git refs including injection and whitespace',()=>{
@@ -92,7 +92,7 @@ test('existing tag same SHA is idempotent; different SHA fails without write',as
  assert.equal((await api.createRef('repo','refs/tags/v1',SHA1,false)).status,'unchanged');
  assert.equal(calls.some(c=>c.method==='POST'),false);
  const {api:other}=fake(({url})=>url.pathname.endsWith('/refs')?{value:[{name:'refs/tags/v1',objectId:SHA2}]}:{commitId:SHA1});
- await assert.rejects(()=>other.createRef('repo','refs/tags/v1',SHA1,false),/outro commit/);
+ await assert.rejects(()=>other.createRef('repo','refs/tags/v1',SHA1,false),/another commit/);
 });
 test('dryRun performs reads but does not write',async()=>{
  const {api,calls}=fake(({url})=>url.pathname.endsWith('/refs')?{value:[]}:{commitId:SHA1});
@@ -123,7 +123,7 @@ test('Classic Release refuses different SHAs for one repository',async()=>{
    if(url.pathname.includes('build/builds/2'))return {repository:{id:'repo',type:'TfsGit'},sourceVersion:SHA2};
    throw new Error('Unexpected request');
  });
- await assert.rejects(()=>releaseArtifacts(api,'',{RELEASE_RELEASEID:'42'}),/commits diferentes/);
+ await assert.rejects(()=>releaseArtifacts(api,'',{RELEASE_RELEASEID:'42'}),/different commits/);
 });
 test('build context derives correct repository and commit',()=>{
  assert.deepEqual(inputEnvironment({BUILD_REPOSITORY_ID:'repo',BUILD_SOURCEVERSION:SHA1,BUILD_REPOSITORY_PROVIDER:'TfsGit'}),
@@ -133,7 +133,7 @@ test('build context derives correct repository and commit',()=>{
 test('manual context requires repository and commit together',async()=>{
  const {api}=fake(()=>{throw new Error('Should not request')});
  assert.deepEqual(await targets(api,{repositoryId:'manual',commitSha:SHA1}),[{repo:'manual',commit:SHA1,alias:'manual'}]);
- await assert.rejects(()=>targets(api,{repositoryId:'repo'}),/juntos/);
+ await assert.rejects(()=>targets(api,{repositoryId:'repo'}),/together/);
 });
 test('GitCompare uses Azure Repos diff API',async()=>{
  const {api,calls}=fake(()=>({changes:[{changeType:'add',item:{path:'/README.md'}}],aheadCount:2,behindCount:0,changeCounts:{Add:1}}));
@@ -148,7 +148,7 @@ test('GitCompare uses Azure Repos diff API',async()=>{
 test('GitVerify refuses mismatched tag commits',async()=>{
  const {api}=fake(()=>({value:[{name:'refs/tags/v1',objectId:SHA2}]}));
  const restore=inputs({repositoryId:'repo',commitSha:SHA1,refName:'v1',refType:'tag'});
- try {await assert.rejects(()=>actions.verify(api),/esperado/);} finally{restore()}
+ try {await assert.rejects(()=>actions.verify(api),/expected/);} finally{restore()}
 });
 test('GitCommitStatus supports dry-run without writes',async()=>{
  const {api,calls}=fake(()=>{throw new Error('Should not request')});
@@ -231,7 +231,7 @@ test('GitChangelog does not silently generate an empty report when diff is ahead
    {value:[],count:0});
  const restore=inputs({repositoryId:'repo',commitSha:SHA2,baseVersion:SHA1,targetVersion:SHA2,outputFile:''});
  try{
-   await assert.rejects(()=>actions.changelog(api),/esperado\(s\) 1/);
+   await assert.rejects(()=>actions.changelog(api),/expected 1/);
    assert.equal(calls.length,2);
  }finally{restore()}
 });
@@ -241,7 +241,7 @@ test('GitChangelog returns clear empty result when target is not ahead',async()=
  try{
    const result=await actions.changelog(api);
    assert.equal(result.count,0);
-   assert.match(result.markdown,/Nenhum commit novo/);
+   assert.match(result.markdown,/No new commits/);
    assert.equal(calls.length,1);
  }finally{restore()}
 });
@@ -255,7 +255,7 @@ test('GitChangelog limits output to ahead commits and marks truncation',async()=
    const result=await actions.changelog(api);
    assert.equal(result.count,2);
    assert.equal(result.isTruncated,true);
-   assert.match(result.markdown,/2 de 3 commits/);
+   assert.match(result.markdown,/2 of 3 commits/);
  }finally{restore()}
 });
 test('GitChangelog refuses an unrelated first commit for SHA target',async()=>{
@@ -263,12 +263,12 @@ test('GitChangelog refuses an unrelated first commit for SHA target',async()=>{
   {aheadCount:1,behindCount:0}:
   {count:1,value:[{commitId:SHA1,comment:'wrong history'}]});
  const restore=inputs({repositoryId:'repo',commitSha:SHA2,baseVersion:SHA1,targetVersion:SHA2,outputFile:''});
- try{await assert.rejects(()=>actions.changelog(api),/difere do SHA de destino/);}finally{restore()}
+ try{await assert.rejects(()=>actions.changelog(api),/differs from target SHA/);}finally{restore()}
 });
 test('GitChangelog refuses missing aheadCount',async()=>{
  const {api}=fake(()=>({changes:[]}));
  const restore=inputs({repositoryId:'repo',commitSha:SHA2,baseVersion:SHA1,targetVersion:SHA2,outputFile:''});
- try{await assert.rejects(()=>actions.changelog(api),/aheadCount válido/);}finally{restore()}
+ try{await assert.rejects(()=>actions.changelog(api),/valid aheadCount/);}finally{restore()}
 });
 
 test('Classic Release accepts both modern Azure DevOps collection and VSRM URLs',()=>{
