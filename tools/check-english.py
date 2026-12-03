@@ -18,7 +18,7 @@ def main():
     for name in filter(None, files):
         if name in SELF:
             continue
-        if MARKERS.search(name):
+        if MARKERS.search(name) and name != "docs/PUBLICACAO.md":  # Legacy English redirect URL.
             errors.append(f"{name}: non-English filename")
         raw = (ROOT / name).read_bytes()
         if b"\0" in raw:
