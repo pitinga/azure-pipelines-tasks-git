@@ -66,7 +66,7 @@ jobs:
               names=set(z.namelist())
               assert 'extension.vsixmanifest' in names
               assert 'extension.vsomanifest' in names
-              assert 'LICENSE' in names, 'MIT LICENSE ausente do VSIX'
+              assert 'LICENSE' in names, 'MIT LICENSE missing from VSIX'
               assert z.read('LICENSE') == open('LICENSE','rb').read(), 'Packaged license does not match'
               for task in ('GitTag','GitBranch','GitCompare','GitChangelog','GitVerify','GitCommitStatus','GitPullRequest','GitMerge'):
                   assert task+'/task.json' in names,task
