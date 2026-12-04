@@ -89,3 +89,18 @@ References accept full SHA hashes, `tag:NAME`, `branch:NAME`, `refs/tags/NAME`, 
 ## Report safety and diagnostics
 
 GitCompare and GitChangelog refuse to overwrite existing reports by default. Set `overwrite: true` only when replacement is intentional; symbolic links and hard links are rejected. Reports are published atomically. Each task displays the Azure DevOps REST API, Node.js and Azure Pipelines agent versions in a consistent banner.
+
+## Explore more extensions by pitinga
+
+Other independent tools for Azure Pipelines:
+
+| Category | Extension | Purpose | Links |
+| --- | --- | --- | --- |
+| Security | Trivy - Installer & Scanner | Scan container images and other supported targets. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-trivy) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-trivy) |
+| Security | Grype - Installer & Scanner | Vulnerability scanning and Syft for SBOM workflows. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-grype) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-grype) |
+| Security | Vulnerability Reports & Quality Gates | Consolidated reports, deduplication and fix-aware quality gates. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-vulnerability-report-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports) |
+| Database | Database Migration Tasks for Flyway OSS | Install, execute and audit Flyway OSS migrations. | [GitHub](https://github.com/pitinga/azure-pipelines-tasks-flyway) |
+
+Each extension can be installed and used independently.
+
+[Complete extension catalog](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports/blob/main/docs/EXTENSIONS.md) · [View all Marketplace extensions](https://marketplace.visualstudio.com/publishers/pitinga) · [GitHub projects](https://github.com/pitinga)

@@ -158,3 +158,18 @@ Marketplace publication is manual and independent of GitHub Releases using Trust
 - [Issue tracker](https://github.com/pitinga/azure-pipelines-tasks-git/issues)
 
 MIT License; copyright of the repository author. Independently maintained, not affiliated with the historical extension.
+
+## Explore more extensions by pitinga
+
+Other independent tools for Azure Pipelines:
+
+| Category | Extension | Purpose | Links |
+| --- | --- | --- | --- |
+| Security | Trivy - Installer & Scanner | Scan container images and other supported targets. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-trivy) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-trivy) |
+| Security | Grype - Installer & Scanner | Vulnerability scanning and Syft for SBOM workflows. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-grype) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-grype) |
+| Security | Vulnerability Reports & Quality Gates | Consolidated reports, deduplication and fix-aware quality gates. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-vulnerability-report-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports) |
+| Database | Database Migration Tasks for Flyway OSS | Install, execute and audit Flyway OSS migrations. | [GitHub](https://github.com/pitinga/azure-pipelines-tasks-flyway) |
+
+Each extension can be installed and used independently.
+
+[Complete extension catalog](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports/blob/main/docs/EXTENSIONS.md) · [View all Marketplace extensions](https://marketplace.visualstudio.com/publishers/pitinga) · [GitHub projects](https://github.com/pitinga)
