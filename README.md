@@ -168,7 +168,7 @@ Other independent tools for Azure Pipelines:
 | Security | Trivy - Installer & Scanner | Scan container images and other supported targets. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-trivy) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-trivy) |
 | Security | Grype - Installer & Scanner | Vulnerability scanning and Syft for SBOM workflows. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.azure-pipelines-tasks-grype) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-grype) |
 | Security | Vulnerability Reports & Quality Gates | Consolidated reports, deduplication and fix-aware quality gates. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-vulnerability-report-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports) |
-| Database | Database Migration Tasks for Flyway OSS | Install, execute and audit Flyway OSS migrations. | [GitHub](https://github.com/pitinga/azure-pipelines-tasks-flyway) |
+| Database | Database Migration Tasks for Flyway OSS | Install, execute and audit Flyway OSS migrations. | [Marketplace](https://marketplace.visualstudio.com/items?itemName=pitinga.pitinga-database-migration-tasks) · [GitHub](https://github.com/pitinga/azure-pipelines-tasks-flyway) |
 
 Each extension can be installed and used independently.
 

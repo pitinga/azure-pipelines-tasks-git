@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.8
+
+- Add the direct Marketplace link to the companion Flyway OSS extension. Documentation-only update.
+
 ## 1.0.7
 
 - Add the publisher extension catalog and links to independent companion tools. Documentation-only extension update; task versions and behavior are unchanged.
