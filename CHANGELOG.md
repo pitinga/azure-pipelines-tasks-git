@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.7
+
+- Add the publisher extension catalog and links to independent companion tools. Documentation-only extension update; task versions and behavior are unchanged.
+
 ## 1.0.6
 - Standardize all eight task manifests, diagnostics, reports, documentation and examples in US English.
 - Add complete task input references and automated language/documentation checks.
