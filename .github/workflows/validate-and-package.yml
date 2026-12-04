@@ -1,4 +1,4 @@
-name: Validate and package Git Tasks VSIX
+name: Validate and Package
 on:
   push:
     branches: [main]

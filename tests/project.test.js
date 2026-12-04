@@ -56,7 +56,7 @@ test('Public GitHub Release uses approved CI, immutable tags, VSIX and no Market
  const wf=fs.readFileSync(path.join(root,'.github/workflows/github-release.yml'),'utf8');
  const script=fs.readFileSync(path.join(root,'.github/scripts/github-release.sh'),'utf8');
  assert.match(wf,/workflow_run:/);
- assert.match(wf,/Validate and package Git Tasks VSIX/);
+ assert.match(wf,/workflows: \[Validate and Package\]/);
  assert.match(wf,/contents: write/);
  assert.match(script,/gh run download/);
  assert.match(script,/gh release create/);
