@@ -108,7 +108,7 @@ GitMerge requires exactly one active PR for the source and target. Set confirmMe
 - Classic Release compare, verify, changelog and PR operations require an unambiguous repository selection. Use artifactAliases to select a build artifact.
 - Automatic discovery supports only Build artifacts with repository.type=TfsGit in the current project.
 - Tags are lightweight, not annotated or signed.
-- Changelog gets aheadCount from diffs/commits and fetches target history independently via GET /commits (the compareVersion filter returned empty results in tested Azure Repos cases). It limits output to maxCommits, groups feat: and fix: commits, puts others in Other and fails on incomplete or inconsistent history. Full pagination is not supported.
+- Changelog resolves branch and tag references to immutable commit SHAs, gets aheadCount from diffs/commits and fetches target history independently via GET /commits (the compareVersion filter returned empty results in tested Azure Repos cases). It limits output to maxCommits, groups feat: and fix: commits, puts others in Other and fails on incomplete or inconsistent history. Full pagination is not supported.
 - Compare limits results to maxChanges and marks truncation.
 - Compare and changelog protect existing reports: overwrite: true permits replacing only an independent regular file. Symbolic and hard links are refused. Report publication is atomic.
 - Tasks do not perform checkout, local merge or force-push. Pipelines may perform checkout separately.
@@ -173,3 +173,5 @@ Other independent tools for Azure Pipelines:
 Each extension can be installed and used independently.
 
 [Complete extension catalog](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports/blob/main/docs/EXTENSIONS.md) · [View all Marketplace extensions](https://marketplace.visualstudio.com/publishers/pitinga) · [GitHub projects](https://github.com/pitinga)
+
+GitPullRequest reconciles an uncertain create response by reading the active PR for the exact source and target. It never retries the write, rejects ambiguous matches, and emits the confirmed PR ID for existing as well as newly created PRs. GitCompare uses the Azure Repos `allChangesIncluded` response field when available; if the service omits completeness metadata, a full page remains conservatively marked truncated.

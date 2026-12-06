@@ -1,6 +1,13 @@
 'use strict';
 const {sha,refName} = require('./runtime');
 const ZERO='0'.repeat(40),API_VERSION='7.1';
+// Azure returns a tag object ID for annotated tags; compare the peeled commit.
+function refCommit(name,ref) {
+  const peeled=name.startsWith('refs/tags/')&&ref?.peeledObjectId;
+  const id=peeled&&peeled!==ZERO?peeled:ref?.objectId;
+  if(!sha(id))throw new Error('Git reference does not point to a valid SHA.');
+  return id.toLowerCase();
+}
 function normalizeAzureAddress(address) {
   let parsed;
   try { parsed=new URL(String(address||'').trim()); }
@@ -75,10 +82,10 @@ class AzureClient {
     return text ? JSON.parse(text) : {};
   }
   git(repo) {if(!repo)throw new Error('Repository ID not set.');return 'git/repositories/'+encodeURIComponent(repo);}
-  async ref(repo,name) {
+  async ref(repo,name,peelTags=false) {
     const type=name.startsWith('refs/tags/')?'tags/':'heads/';
     const fragment=name.slice(5);
-    const resp=await this.request('GET',this.git(repo)+'/refs',{query:{filter:fragment,'$top':'1000'}});
+    const resp=await this.request('GET',this.git(repo)+'/refs',{query:{filter:fragment,'$top':'1000',...(peelTags?{peelTags:'true'}:{})}});
     return (resp.value||[]).find(x=>x.name===name)||null;
   }
   async commit(repo,id) {
@@ -88,23 +95,34 @@ class AzureClient {
   async resolve(repo,version) {
     const v=typeof version==='string' ? require('./runtime').versionInput(version):version;
     if (v.versionType==='commit') {await this.commit(repo,v.version);return v.version.toLowerCase();}
-    const ref=await this.ref(repo,refName(v.version,v.versionType==='tag'?'tag':'branch'));
+    const ref=await this.ref(repo,refName(v.version,v.versionType==='tag'?'tag':'branch'),v.versionType==='tag');
     if(!ref)throw new Error('Git reference not found: '+v.versionType+':'+v.version);
-    if(!sha(ref.objectId))throw new Error('Git reference does not point to a valid SHA.');
-    return ref.objectId.toLowerCase();
+    return refCommit(refName(v.version,v.versionType==='tag'?'tag':'branch'),ref);
   }
   async createRef(repo,name,commitId,dryRun) {
     if(!sha(commitId))throw new Error('Invalid commit SHA.');
     await this.commit(repo,commitId);
-    const exists=await this.ref(repo,name);
+    const peel=name.startsWith('refs/tags/');
+    const exists=await this.ref(repo,name,peel);
     if(exists) {
-      if(exists.objectId.toLowerCase()===commitId.toLowerCase())return {status:'unchanged',name,commit:commitId};
-      throw new Error('Ref already exists and points to another commit: '+name+' ('+exists.objectId+'). No changes made.');
+      if(refCommit(name,exists)===commitId.toLowerCase())return {status:'unchanged',name,commit:commitId};
+      throw new Error('Ref already exists and points to another commit: '+name+' ('+refCommit(name,exists)+'). No changes made.');
     }
     if(dryRun)return {status:'dry-run',name,commit:commitId};
-    const result=await this.request('POST',this.git(repo)+'/refs',{body:[{name,oldObjectId:ZERO,newObjectId:commitId}]});
-    const update=Array.isArray(result)?result[0]:(result.value||[])[0];
-    if(!update || !update.success)throw new Error('Failed to create '+name+': '+String(update?.updateStatus||update?.customMessage||'unknown response'));
+    try {
+      const result=await this.request('POST',this.git(repo)+'/refs',{body:[{name,oldObjectId:ZERO,newObjectId:commitId}]});
+      const update=Array.isArray(result)?result[0]:(result.value||[])[0];
+      if(!update || !update.success)throw new Error('Failed to create '+name+': '+String(update?.updateStatus||update?.customMessage||'unknown response'));
+    } catch(error) {
+      // The conditional write may have lost a race or its response was lost.
+      // A second read can establish success without performing another write.
+      let current;
+      try { current=await this.ref(repo,name,peel); } catch { throw error; }
+      if(current&&refCommit(name,current)===commitId.toLowerCase()) {
+        return {status:'unchanged',name,commit:commitId};
+      }
+      throw error;
+    }
     return {status:'created',name,commit:commitId};
   }
   async diff(repo,base,target,max) {
@@ -138,4 +156,4 @@ class AzureClient {
     return this.request('POST',this.git(repo)+'/pullrequests',{body:data});
   }
 }
-module.exports={AzureClient,collectionDetails,normalizeAzureAddress,ZERO,API_VERSION};
+module.exports={refCommit,AzureClient,collectionDetails,normalizeAzureAddress,ZERO,API_VERSION};

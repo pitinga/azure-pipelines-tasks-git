@@ -44,7 +44,7 @@ test('task manifests contain 8 unique Node24-only handlers',()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'vss-extension.json')));
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.public,true);
- assert.equal(manifest.version,'1.0.8');
+ assert.equal(manifest.version,'1.0.9');
  assert.equal(manifest.contributions.length,8);
 });
 test('validates Git refs including injection and whitespace',()=>{
@@ -313,5 +313,147 @@ test('Azure DevOps URL validation refuses untrusted or non-HTTPS endpoints',()=>
  const {normalizeAzureAddress}=require('../src/azure');
  for(const url of ['http://dev.azure.com/GrupoZaffari/','https://dev.azure.com.evil.test/GrupoZaffari','https://attacker.vsrm.visualstudio.com.evil.test/','https://vsrm.dev.azure.com/','https://dev.azure.com:8443/GrupoZaffari','https://user:pass@dev.azure.com/GrupoZaffari']) {
   assert.throws(()=>normalizeAzureAddress(url));
+ }
+});
+
+test('conditional ref creation re-reads the ref and only accepts the same commit',async()=>{
+ for(const actual of [SHA1,SHA2,null]){
+  let reads=0;
+  const {api,calls}=fake(({url,method})=>{
+   if(method==='GET'&&url.pathname.endsWith('/commits/'+SHA1))return {commitId:SHA1};
+   if(method==='GET'&&url.pathname.endsWith('/refs'))return {value:++reads===1||actual===null?[]:[{name:'refs/tags/race',objectId:actual}]};
+   if(method==='POST')return {value:[{success:false,updateStatus:'staleOldObjectId'}]};
+   throw new Error('Unexpected REST API call');
+  });
+  if(actual===SHA1)assert.equal((await api.createRef('repo','refs/tags/race',SHA1,false)).status,'unchanged');
+  else await assert.rejects(()=>api.createRef('repo','refs/tags/race',SHA1,false),/Failed to create/);
+  assert.equal(calls.filter(c=>c.method==='POST').length,1);
+  assert.equal(reads,2);
+ }
+});
+test('changelog snapshots moving references and peels annotated tags before history requests',async()=>{
+ const moved='c'.repeat(40),tagObject='d'.repeat(40);
+ let branchReads=0;
+ const {api,calls}=fake(({url})=>{
+  if(url.pathname.endsWith('/refs')){
+   if(url.searchParams.get('filter')==='tags/base'){
+    assert.equal(url.searchParams.get('peelTags'),'true');
+    return {value:[{name:'refs/tags/base',objectId:tagObject,peeledObjectId:SHA1}]};
+   }
+   if(url.searchParams.get('filter')==='heads/target')return {value:[{name:'refs/heads/target',objectId:++branchReads===1?SHA2:moved}]};
+  }
+  if(url.pathname.endsWith('/diffs/commits')){
+   assert.equal(url.searchParams.get('baseVersion'),SHA1);assert.equal(url.searchParams.get('targetVersion'),SHA2);
+   assert.equal(url.searchParams.get('baseVersionType'),'commit');assert.equal(url.searchParams.get('targetVersionType'),'commit');
+   return {aheadCount:1};
+  }
+  if(url.pathname.endsWith('/commits')){
+   assert.equal(url.searchParams.get('searchCriteria.itemVersion.version'),SHA2);
+   return {value:[{commitId:SHA2,comment:'fix: stable snapshot'}]};
+  }
+  throw new Error('Unexpected REST API call');
+ });
+ const restore=inputs({repositoryId:'repo',commitSha:SHA2,baseVersion:'tag:base',targetVersion:'branch:target',outputFile:''});
+ try{
+  const result=await actions.changelog(api);
+  assert.equal(result.baseSha,SHA1);assert.equal(result.targetSha,SHA2);
+  assert.equal(branchReads,1);
+  assert.equal(calls.length,4);
+ }finally{restore()}
+});
+test('branch cleanup has no exception allowing unmerged PR deletion',()=>{
+ const workflow=fs.readFileSync(path.join(ROOT,'.github/workflows/branch-hygiene.yml'),'utf8');
+ assert.doesNotMatch(workflow,/not pr\.get\("merged_at"\)/);
+ assert.match(workflow,/if pr\.get\("merged_at"\) and pr\.get\("merge_commit_sha"\)/);
+});
+
+test('GitCompare uses the documented allChangesIncluded flag',()=>{
+ const changes=[{item:{path:'a'}},{item:{path:'b'}}];
+ assert.equal(actions.reportDiff({changes,allChangesIncluded:true},'base','target',2).isTruncated,false);
+ assert.equal(actions.reportDiff({changes,allChangesIncluded:false},'base','target',2).isTruncated,true);
+ assert.equal(actions.reportDiff({changes,allChangesIncluded:true},'base','target',1).isTruncated,true);
+ assert.equal(actions.reportDiff({changes,isTruncated:false},'base','target',2).isTruncated,false);
+ assert.equal(actions.reportDiff({changes},'base','target',2).isTruncated,true);
+});
+test('GitPullRequest reconciles uncertain writes and refuses ambiguous results',async()=>{
+ const pr={pullRequestId:123,status:'active',sourceRefName:'refs/heads/feature/a',targetRefName:'refs/heads/main',url:'https://example.invalid/pr/123'};
+ for(const [post,after] of [[{status:409,body:{message:'conflict'}},[pr]],[{},[pr]],[{status:500,body:{message:'failed'}},[]],[{},[pr,{...pr,pullRequestId:124}]]]){
+  let reads=0;
+  const {api,calls}=fake(({url,method})=>{
+   if(method==='GET'&&url.pathname.endsWith('/refs'))return {value:[{name:pr.sourceRefName,objectId:SHA1},{name:pr.targetRefName,objectId:SHA2}]};
+   if(method==='GET'&&url.pathname.endsWith('/pullrequests'))return {value:++reads===1?[]:after};
+   if(method==='POST')return post;
+   throw new Error('Unexpected request');
+  });
+  const restore=inputs({repositoryId:'repo',commitSha:SHA1,sourceBranch:'feature/a',targetBranch:'main',title:'Test PR',dryRun:'false'});
+  try{
+   if(after.length===1)assert.equal((await actions.pr(api)).pullRequestId,123);
+   else await assert.rejects(()=>actions.pr(api),/failed|ambiguous/);
+   assert.equal(calls.filter(c=>c.method==='POST').length,1);
+  }finally{restore()}
+ }
+});
+test('GitPullRequest validates the exact reviewer GUID shape before writing',async()=>{
+ const valid='12345678-abcd-1234-5678-123456789abc';
+ for(const reviewer of [valid,'12345678-abc-1234-5678-123456789abc','12345678---------------------------','12345678-abcd-1234-5678-123456789abcd']){
+  const {api,calls}=fake(({url,method})=>{
+   if(method==='GET'&&url.pathname.endsWith('/refs'))return {value:[{name:'refs/heads/feature/a',objectId:SHA1},{name:'refs/heads/main',objectId:SHA2}]};
+   if(method==='GET'&&url.pathname.endsWith('/pullrequests'))return {value:[]};
+   if(method==='POST')return {pullRequestId:123};
+   throw new Error('Unexpected request');
+  });
+  const restore=inputs({repositoryId:'repo',commitSha:SHA1,sourceBranch:'feature/a',targetBranch:'main',title:'Test PR',reviewers:reviewer,dryRun:'false'});
+  try{
+   if(reviewer===valid){await actions.pr(api);assert.deepEqual(calls.find(c=>c.method==='POST').body.reviewers,[{id:valid}]);}
+   else{await assert.rejects(()=>actions.pr(api),/GUIDs/);assert.equal(calls.some(c=>c.method==='POST'),false);}
+  }finally{restore()}
+ }
+});
+test('All shared-runtime task patches advance beyond the 1.0.8 baseline',()=>{
+ const baseline={GitTag:5,GitBranch:5,GitCompare:5,GitChangelog:7,GitVerify:5,GitCommitStatus:5,GitPullRequest:5,GitMerge:5};
+ for(const [name,patch] of Object.entries(baseline)){
+  const v=require('../tasks/'+name+'/task.json').version;
+  assert.equal(v.Major,1);assert.equal(v.Minor,0);assert.ok(v.Patch>patch,name);
+ }
+});
+
+test('GitChangelog rejects duplicate IDs regardless of case',async()=>{
+ const {api}=fake(({url})=>url.pathname.endsWith('/diffs/commits')?
+   {aheadCount:2,behindCount:0}:
+   {value:[{commitId:SHA2,comment:'first'},{commitId:SHA2.toUpperCase(),comment:'duplicate'}]});
+ const restore=inputs({repositoryId:'repo',commitSha:SHA2,baseVersion:SHA1,targetVersion:SHA2,outputFile:''});
+ try{await assert.rejects(()=>actions.changelog(api),/duplicate commit IDs/);}finally{restore()}
+});
+
+test('GitVerify compares annotated tags by peeled commit and preserves branch semantics',async()=>{
+ const tagObject='c'.repeat(40);
+ for(const [kind,peeled,expected,pass] of [
+  ['tag',SHA1,SHA1,true],['tag',SHA2,SHA1,false],
+  ['tag',ZERO,tagObject,true],['branch',SHA1,tagObject,true]
+ ]){
+  const name='refs/'+(kind==='tag'?'tags':'heads')+'/v1';
+  const {api,calls}=fake(()=>({value:[{name,objectId:tagObject,peeledObjectId:peeled}]}));
+  const restore=inputs({repositoryId:'repo',commitSha:expected,expectedSha:expected,refName:'v1',refType:kind});
+  try{
+   if(pass)assert.equal((await actions.verify(api)).match,true);
+   else await assert.rejects(()=>actions.verify(api),/expected/);
+   assert.equal(calls.find(c=>c.url.pathname.endsWith('/refs')).url.searchParams.get('peelTags'),kind==='tag'?'true':null);
+  }finally{restore()}
+ }
+});
+test('GitTag is idempotent for annotated tags, including concurrent creation',async()=>{
+ const name='refs/tags/v1',tagObject='c'.repeat(40);
+ for(const race of [false,true])for(const same of [true,false]){
+  let reads=0;
+  const {api,calls}=fake(({url,method})=>{
+   if(url.pathname.endsWith('/commits/'+SHA1))return {commitId:SHA1};
+   if(method==='POST')return {value:[{success:false,updateStatus:'staleOldObjectId'}]};
+   assert.equal(url.searchParams.get('peelTags'),'true');
+   reads++;
+   return {value:race&&reads===1?[]:[{name,objectId:tagObject,peeledObjectId:same?SHA1:SHA2}]};
+  });
+  if(same)assert.equal((await api.createRef('repo',name,SHA1,false)).status,'unchanged');
+  else await assert.rejects(()=>api.createRef('repo',name,SHA1,false),/another commit|Failed to create/);
+  assert.equal(calls.filter(c=>c.method==='POST').length,race?1:0);
  }
 });

@@ -1,6 +1,7 @@
 'use strict';
 const {input,required,yes,number,variable,save,refName,versionInput,sha,tagFromRelease}=require('./runtime');
 const {releaseVersionName,targets,one}=require('./releases');
+const {refCommit}=require('./azure');
 function opts() {
   return {repositoryId:input('repositoryId'),commitSha:input('commitSha'),artifactAliases:input('artifactAliases')};
 }
@@ -42,10 +43,11 @@ async function verify(api) {
   const name=refName(required('refName'),kind);
   const expected=input('expectedSha') || target.commit;
   if(!sha(expected))throw new Error('expectedSha must contain 40 hexadecimal characters.');
-  const current=await api.ref(target.repo,name);
+  const current=await api.ref(target.repo,name,kind==='tag');
   if(!current)throw new Error('Ref does not exist: '+name);
-  if(current.objectId.toLowerCase()!==expected.toLowerCase()) {
-    throw new Error(name+' points to '+current.objectId+', expected '+expected);
+  const actual=refCommit(name,current);
+  if(actual!==expected.toLowerCase()) {
+    throw new Error(name+' points to '+actual+', expected '+expected);
   }
   variable('GitVerifiedSha',expected);
   return output('GitVerify',{name,expected,match:true,repositoryId:target.repo});
@@ -57,7 +59,9 @@ function reportDiff(diff,base,target,max) {
   }));
   return {base,target,aheadCount:diff.aheadCount||0,behindCount:diff.behindCount||0,
     changeCounts:diff.changeCounts||{},changes,
-    isTruncated:!!diff.isTruncated||((diff.changes||[]).length>=max)};
+    // Azure DevOps 7.1 returns allChangesIncluded; prefer that explicit signal.
+    isTruncated:(diff.changes||[]).length>max||diff.isTruncated===true||diff.allChangesIncluded===false||
+      (diff.allChangesIncluded===undefined&&diff.isTruncated===undefined&&(diff.changes||[]).length>=max)};
 }
 async function compare(api) {
   const target=await one(api,opts());
@@ -97,13 +101,16 @@ async function changelog(api) {
   // The previous commitsbatch compareVersion query returned no commits
   // for valid parent -> child pairs in Azure Repos. Use the validated diff
   // aheadCount and request target history independently instead.
-  const diff=await api.diff(target.repo,base,version,1);
+  // Resolve moving references once; all subsequent requests use immutable commits.
+  const baseSha=sha(base)?base.toLowerCase():await api.resolve(target.repo,base);
+  const targetSha=sha(version)?version.toLowerCase():await api.resolve(target.repo,version);
+  const diff=await api.diff(target.repo,baseSha,targetSha,1);
   const ahead=diff?.aheadCount;
   if(!Number.isSafeInteger(ahead)||ahead<0)throw new Error('GitChangelog: comparison did not return a valid aheadCount.');
   const requested=Math.min(limit,ahead);
   let commits=[];
   if(requested>0) {
-    const raw=await api.commits(target.repo,version,requested);
+    const raw=await api.commits(target.repo,targetSha,requested);
     const fetched=Array.isArray(raw)?raw:raw?.value;
     if(!Array.isArray(fetched)||fetched.length<requested) {
       throw new Error('GitChangelog: history returned '+(Array.isArray(fetched)?fetched.length:'invalid data')+' commit(s), expected '+requested+'. Report not generated.');
@@ -112,14 +119,17 @@ async function changelog(api) {
     if(commits.some(c=>!sha(c.commitId))) {
       throw new Error('GitChangelog: history contains a missing or invalid commitId.');
     }
-    // For explicit SHA targets, the first item must be the exact target,
-    // not a stale branch HEAD or a different part of the history.
-    if(sha(version)&&commits[0].commitId.toLowerCase()!==version.toLowerCase()) {
+    const historyIds=commits.map(c=>c.commitId.toLowerCase());
+    if(new Set(historyIds).size!==historyIds.length) {
+      throw new Error('GitChangelog: history contains duplicate commit IDs.');
+    }
+    // The first item must match the immutable target, including resolved refs.
+    if(commits[0].commitId.toLowerCase()!==targetSha) {
       throw new Error('GitChangelog: first returned commit differs from target SHA.');
     }
   }
   const groups=groupCommits(commits);
-  const lines=['# Changelog','','**Base:** '+base+'  ','**Target:** '+version,''];
+  const lines=['# Changelog','','**Base:** '+base+'  ','**Target:** '+version,'**Resolved base:** '+baseSha+'  ','**Resolved target:** '+targetSha,''];
   if(!commits.length)lines.push('_No new commits between versions._','');
   for(const [group,items] of Object.entries(groups)) {
     if(!items.length)continue;
@@ -131,7 +141,7 @@ async function changelog(api) {
   const md=lines.join('\n')+'\n';
   save(input('outputFile'),md,yes('overwrite'));
   variable('GitChangelogCount',commits.length);
-  return output('GitChangelog',{base,target:version,count:commits.length,aheadCount:ahead,
+  return output('GitChangelog',{base,target:version,baseSha,targetSha,count:commits.length,aheadCount:ahead,
     isTruncated:ahead>commits.length,groups,markdown:input('outputFile')?'saved':md});
 }
 async function status(api) {
@@ -155,7 +165,7 @@ async function status(api) {
 function reviewers(value) {
   if(!value.trim())return [];
   return value.split(/[,\n;]/).map(s=>s.trim()).filter(Boolean).map(id=>{
-    if(!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id))throw new Error('reviewers: provide Azure DevOps GUIDs.');
+    if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw new Error('reviewers: provide Azure DevOps GUIDs.');
     return {id};
   });
 }
@@ -167,11 +177,31 @@ async function pr(api) {
     if(values.some(v=>!v))throw new Error('Source or target branch not found.');
   });
   const active=await api.prs(target.repo,source,destination);
-  if(active.length)return output('GitPullRequest',{status:'existing',pullRequestId:active[0].pullRequestId,url:active[0].url});
+  const existing=matches=>{
+    if(matches.length!==1||!Number.isSafeInteger(matches[0].pullRequestId)||matches[0].pullRequestId<1)
+      throw new Error('GitPullRequest: ambiguous or invalid active PR response; no further writes.');
+    const item=matches[0];
+    variable('GitPullRequestId',item.pullRequestId);
+    return output('GitPullRequest',{status:'existing',pullRequestId:item.pullRequestId,url:item.url||null});
+  };
+  if(active.length)return existing(active);
   const body={sourceRefName:source,targetRefName:destination,
     title:required('title').slice(0,250),description:input('description').slice(0,4000),
     isDraft:yes('draft',true),reviewers:reviewers(input('reviewers'))};
-  const result=await api.createPr(target.repo,body,yes('dryRun'));
+  const dryRun=yes('dryRun');
+  let result;
+  try {
+    result=await api.createPr(target.repo,body,dryRun);
+    if(!dryRun&&(!Number.isSafeInteger(result?.pullRequestId)||result.pullRequestId<1))
+      throw new Error('GitPullRequest: create response lacks a valid pullRequestId.');
+  } catch(error) {
+    // Never retry the POST. Reconcile a lost response or a concurrent creator.
+    if(dryRun)throw error;
+    let current;
+    try{current=await api.prs(target.repo,source,destination);}catch{throw error;}
+    if(!current.length)throw error;
+    return existing(current);
+  }
   if(result.pullRequestId)variable('GitPullRequestId',result.pullRequestId);
   return output('GitPullRequest',{status:result.status||'created',pullRequestId:result.pullRequestId||null,
     source,target:destination,url:result.url||null});
