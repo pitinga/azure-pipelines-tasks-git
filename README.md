@@ -173,3 +173,5 @@ Other independent tools for Azure Pipelines:
 Each extension can be installed and used independently.
 
 [Complete extension catalog](https://github.com/pitinga/azure-pipelines-tasks-vulnerability-reports/blob/main/docs/EXTENSIONS.md) · [View all Marketplace extensions](https://marketplace.visualstudio.com/publishers/pitinga) · [GitHub projects](https://github.com/pitinga)
+
+GitPullRequest reconciles an uncertain create response by reading the active PR for the exact source and target. It never retries the write, rejects ambiguous matches, and emits the confirmed PR ID for existing as well as newly created PRs. GitCompare uses the Azure Repos `allChangesIncluded` response field when available; if the service omits completeness metadata, a full page remains conservatively marked truncated.

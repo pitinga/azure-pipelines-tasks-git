@@ -366,3 +366,53 @@ test('branch cleanup has no exception allowing unmerged PR deletion',()=>{
  assert.doesNotMatch(workflow,/not pr\.get\("merged_at"\)/);
  assert.match(workflow,/if pr\.get\("merged_at"\) and pr\.get\("merge_commit_sha"\)/);
 });
+
+test('GitCompare uses the documented allChangesIncluded flag',()=>{
+ const changes=[{item:{path:'a'}},{item:{path:'b'}}];
+ assert.equal(actions.reportDiff({changes,allChangesIncluded:true},'base','target',2).isTruncated,false);
+ assert.equal(actions.reportDiff({changes,allChangesIncluded:false},'base','target',2).isTruncated,true);
+ assert.equal(actions.reportDiff({changes,allChangesIncluded:true},'base','target',1).isTruncated,true);
+ assert.equal(actions.reportDiff({changes,isTruncated:false},'base','target',2).isTruncated,false);
+ assert.equal(actions.reportDiff({changes},'base','target',2).isTruncated,true);
+});
+test('GitPullRequest reconciles uncertain writes and refuses ambiguous results',async()=>{
+ const pr={pullRequestId:123,status:'active',sourceRefName:'refs/heads/feature/a',targetRefName:'refs/heads/main',url:'https://example.invalid/pr/123'};
+ for(const [post,after] of [[{status:409,body:{message:'conflict'}},[pr]],[{},[pr]],[{status:500,body:{message:'failed'}},[]],[{},[pr,{...pr,pullRequestId:124}]]]){
+  let reads=0;
+  const {api,calls}=fake(({url,method})=>{
+   if(method==='GET'&&url.pathname.endsWith('/refs'))return {value:[{name:pr.sourceRefName,objectId:SHA1},{name:pr.targetRefName,objectId:SHA2}]};
+   if(method==='GET'&&url.pathname.endsWith('/pullrequests'))return {value:++reads===1?[]:after};
+   if(method==='POST')return post;
+   throw new Error('Unexpected request');
+  });
+  const restore=inputs({repositoryId:'repo',commitSha:SHA1,sourceBranch:'feature/a',targetBranch:'main',title:'Test PR',dryRun:'false'});
+  try{
+   if(after.length===1)assert.equal((await actions.pr(api)).pullRequestId,123);
+   else await assert.rejects(()=>actions.pr(api),/failed|ambiguous/);
+   assert.equal(calls.filter(c=>c.method==='POST').length,1);
+  }finally{restore()}
+ }
+});
+test('GitPullRequest validates the exact reviewer GUID shape before writing',async()=>{
+ const valid='12345678-abcd-1234-5678-123456789abc';
+ for(const reviewer of [valid,'12345678-abc-1234-5678-123456789abc','12345678---------------------------','12345678-abcd-1234-5678-123456789abcd']){
+  const {api,calls}=fake(({url,method})=>{
+   if(method==='GET'&&url.pathname.endsWith('/refs'))return {value:[{name:'refs/heads/feature/a',objectId:SHA1},{name:'refs/heads/main',objectId:SHA2}]};
+   if(method==='GET'&&url.pathname.endsWith('/pullrequests'))return {value:[]};
+   if(method==='POST')return {pullRequestId:123};
+   throw new Error('Unexpected request');
+  });
+  const restore=inputs({repositoryId:'repo',commitSha:SHA1,sourceBranch:'feature/a',targetBranch:'main',title:'Test PR',reviewers:reviewer,dryRun:'false'});
+  try{
+   if(reviewer===valid){await actions.pr(api);assert.deepEqual(calls.find(c=>c.method==='POST').body.reviewers,[{id:valid}]);}
+   else{await assert.rejects(()=>actions.pr(api),/GUIDs/);assert.equal(calls.some(c=>c.method==='POST'),false);}
+  }finally{restore()}
+ }
+});
+test('All shared-runtime task patches advance beyond the 1.0.8 baseline',()=>{
+ const baseline={GitTag:5,GitBranch:5,GitCompare:5,GitChangelog:7,GitVerify:5,GitCommitStatus:5,GitPullRequest:5,GitMerge:5};
+ for(const [name,patch] of Object.entries(baseline)){
+  const v=require('../tasks/'+name+'/task.json').version;
+  assert.equal(v.Major,1);assert.equal(v.Minor,0);assert.ok(v.Patch>patch,name);
+ }
+});

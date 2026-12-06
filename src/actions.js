@@ -57,7 +57,9 @@ function reportDiff(diff,base,target,max) {
   }));
   return {base,target,aheadCount:diff.aheadCount||0,behindCount:diff.behindCount||0,
     changeCounts:diff.changeCounts||{},changes,
-    isTruncated:!!diff.isTruncated||((diff.changes||[]).length>=max)};
+    // Azure DevOps 7.1 returns allChangesIncluded; prefer that explicit signal.
+    isTruncated:(diff.changes||[]).length>max||diff.isTruncated===true||diff.allChangesIncluded===false||
+      (diff.allChangesIncluded===undefined&&diff.isTruncated===undefined&&(diff.changes||[]).length>=max)};
 }
 async function compare(api) {
   const target=await one(api,opts());
@@ -157,7 +159,7 @@ async function status(api) {
 function reviewers(value) {
   if(!value.trim())return [];
   return value.split(/[,\n;]/).map(s=>s.trim()).filter(Boolean).map(id=>{
-    if(!/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(id))throw new Error('reviewers: provide Azure DevOps GUIDs.');
+    if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))throw new Error('reviewers: provide Azure DevOps GUIDs.');
     return {id};
   });
 }
@@ -169,11 +171,31 @@ async function pr(api) {
     if(values.some(v=>!v))throw new Error('Source or target branch not found.');
   });
   const active=await api.prs(target.repo,source,destination);
-  if(active.length)return output('GitPullRequest',{status:'existing',pullRequestId:active[0].pullRequestId,url:active[0].url});
+  const existing=matches=>{
+    if(matches.length!==1||!Number.isSafeInteger(matches[0].pullRequestId)||matches[0].pullRequestId<1)
+      throw new Error('GitPullRequest: ambiguous or invalid active PR response; no further writes.');
+    const item=matches[0];
+    variable('GitPullRequestId',item.pullRequestId);
+    return output('GitPullRequest',{status:'existing',pullRequestId:item.pullRequestId,url:item.url||null});
+  };
+  if(active.length)return existing(active);
   const body={sourceRefName:source,targetRefName:destination,
     title:required('title').slice(0,250),description:input('description').slice(0,4000),
     isDraft:yes('draft',true),reviewers:reviewers(input('reviewers'))};
-  const result=await api.createPr(target.repo,body,yes('dryRun'));
+  const dryRun=yes('dryRun');
+  let result;
+  try {
+    result=await api.createPr(target.repo,body,dryRun);
+    if(!dryRun&&(!Number.isSafeInteger(result?.pullRequestId)||result.pullRequestId<1))
+      throw new Error('GitPullRequest: create response lacks a valid pullRequestId.');
+  } catch(error) {
+    // Never retry the POST. Reconcile a lost response or a concurrent creator.
+    if(dryRun)throw error;
+    let current;
+    try{current=await api.prs(target.repo,source,destination);}catch{throw error;}
+    if(!current.length)throw error;
+    return existing(current);
+  }
   if(result.pullRequestId)variable('GitPullRequestId',result.pullRequestId);
   return output('GitPullRequest',{status:result.status||'created',pullRequestId:result.pullRequestId||null,
     source,target:destination,url:result.url||null});

@@ -2,6 +2,8 @@
 
 ## 1.0.9
 
+- Reconcile uncertain pull request creation without retrying POST, validate exact reviewer GUIDs and honor Azure Repos diff completeness metadata.
+
 - Resolve changelog references to immutable commits before requesting differences and history.
 - Re-read conditional ref creation failures to recognize a concurrent same-commit result.
 - Remove hard-coded exceptions that permitted deletion of unmerged PR branches.
