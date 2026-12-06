@@ -416,3 +416,11 @@ test('All shared-runtime task patches advance beyond the 1.0.8 baseline',()=>{
   assert.equal(v.Major,1);assert.equal(v.Minor,0);assert.ok(v.Patch>patch,name);
  }
 });
+
+test('GitChangelog rejects duplicate IDs regardless of case',async()=>{
+ const {api}=fake(({url})=>url.pathname.endsWith('/diffs/commits')?
+   {aheadCount:2,behindCount:0}:
+   {value:[{commitId:SHA2,comment:'first'},{commitId:SHA2.toUpperCase(),comment:'duplicate'}]});
+ const restore=inputs({repositoryId:'repo',commitSha:SHA2,baseVersion:SHA1,targetVersion:SHA2,outputFile:''});
+ try{await assert.rejects(()=>actions.changelog(api),/duplicate commit IDs/);}finally{restore()}
+});

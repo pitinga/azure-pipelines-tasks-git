@@ -31,12 +31,16 @@ pkgversion=$(node -p "require('./package.json').version")
 [[ "$artifact" != flyway ]] || artifact="flyway-tasks-v$version-vsix"
 tag="v$version"
 if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-  draft=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
-  prerelease=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)
-  n=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')
-  [[ "$draft" == false && "$prerelease" == false && "$n" -ge 1 ]] || { echo "::error::Existing release draft/pre-release or empty"; exit 1; }
-  gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null
-  echo "::notice::Public release $tag already exists. No changes to tag or assets."
+  # Reuse the read-only verifier that guards Marketplace submission.
+  bash .github/scripts/download-marketplace-vsix.sh
+  prior=$(cat "$RUNNER_TEMP/marketplace-sha")
+  git cat-file -e "$prior^{commit}"
+  git merge-base --is-ancestor "$prior" "$sha"
+  git diff --quiet "$prior" "$sha" -- src tasks scripts/build.js package.json vss-extension.json LICENSE || {
+    echo "::error::Published version has changed shipped sources; increment the version"
+    exit 1
+  }
+  echo "::notice::Existing release $tag passed provenance and VSIX validation; no changes."
   exit 0
 fi
 if old=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then

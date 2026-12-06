@@ -117,6 +117,10 @@ async function changelog(api) {
     if(commits.some(c=>!sha(c.commitId))) {
       throw new Error('GitChangelog: history contains a missing or invalid commitId.');
     }
+    const historyIds=commits.map(c=>c.commitId.toLowerCase());
+    if(new Set(historyIds).size!==historyIds.length) {
+      throw new Error('GitChangelog: history contains duplicate commit IDs.');
+    }
     // The first item must match the immutable target, including resolved refs.
     if(commits[0].commitId.toLowerCase()!==targetSha) {
       throw new Error('GitChangelog: first returned commit differs from target SHA.');

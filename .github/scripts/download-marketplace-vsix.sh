@@ -29,16 +29,20 @@ assert not r['draft'] and not r['prerelease'], "Release must be final, not draft
 assert r['tag_name']=='v'+os.environ['RELEASE_VERSION'], "Release tag does not match extension version."
 assert tag['object']['type']=='commit', "Expected a lightweight tag referencing a commit."
 body=r['body']
-run=re.search(r'^CI run: (\d+)$',body,re.M)
-sha=re.search(r'^Source commit: ([0-9a-f]{40})$',body,re.M)
-digest=re.search(r'^SHA-256: ([0-9a-f]{64})$',body,re.M)
-assert run and sha and digest and tag['object']['sha']==sha[1], "Release CI run, commit or SHA-256 metadata missing or tag commit mismatched."
+def one(pattern):
+    values=re.findall(pattern,body,re.M)
+    assert len(values)==1, "Missing or ambiguous release provenance."
+    return values[0]
+run=one(r'^CI run: ([1-9][0-9]*)$')
+sha=one(r'^Source commit: ([0-9a-f]{40})$')
+digest=one(r'^SHA-256: ([0-9a-f]{64})$')
+assert tag['object']['sha']==sha, "Release tag commit mismatched."
 assets=[a for a in r['assets'] if a['name']==os.environ['RELEASE_ASSET']]
-assert len(assets)==1 and assets[0]['state']=='uploaded', "Expected exactly one uploaded VSIX asset with the required name."
-assert assets[0]['digest']=='sha256:'+digest[1], "Release asset digest differs from release notes SHA-256."
-(tmp/'marketplace-run-id').write_text(run[1])
-(tmp/'marketplace-sha').write_text(sha[1])
-(tmp/'marketplace-digest').write_text(digest[1])
+assert len(r['assets'])==1 and len(assets)==1 and assets[0]['state']=='uploaded', "Expected exactly one uploaded VSIX asset with the required name."
+assert assets[0]['digest']=='sha256:'+digest, "Release asset digest differs from release notes SHA-256."
+(tmp/'marketplace-run-id').write_text(run)
+(tmp/'marketplace-sha').write_text(sha)
+(tmp/'marketplace-digest').write_text(digest)
 PY
 run_id=$(cat "$RUNNER_TEMP/marketplace-run-id")
 stage="Fetch approved CI run metadata"
@@ -50,6 +54,7 @@ from pathlib import Path
 tmp=Path(os.environ['RUNNER_TEMP'])
 r=json.loads((tmp/'marketplace-ci.json').read_text())
 assert r['name'] in ('Validate and Package', 'Validate and package Git Tasks VSIX'), "Unexpected CI workflow name."
+assert str(r['id'])==(tmp/'marketplace-run-id').read_text(), "CI run ID mismatch."
 assert r['status']=='completed' and r['conclusion']=='success', "Approved CI run is not completed successfully."
 assert r['head_sha']==(tmp/'marketplace-sha').read_text(), "CI source commit differs from release tag commit."
 assert r['head_branch']=='main' and r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY'], "CI did not run on the expected repository and main branch."
