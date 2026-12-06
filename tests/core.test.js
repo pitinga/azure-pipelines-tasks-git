@@ -424,3 +424,36 @@ test('GitChangelog rejects duplicate IDs regardless of case',async()=>{
  const restore=inputs({repositoryId:'repo',commitSha:SHA2,baseVersion:SHA1,targetVersion:SHA2,outputFile:''});
  try{await assert.rejects(()=>actions.changelog(api),/duplicate commit IDs/);}finally{restore()}
 });
+
+test('GitVerify compares annotated tags by peeled commit and preserves branch semantics',async()=>{
+ const tagObject='c'.repeat(40);
+ for(const [kind,peeled,expected,pass] of [
+  ['tag',SHA1,SHA1,true],['tag',SHA2,SHA1,false],
+  ['tag',ZERO,tagObject,true],['branch',SHA1,tagObject,true]
+ ]){
+  const name='refs/'+(kind==='tag'?'tags':'heads')+'/v1';
+  const {api,calls}=fake(()=>({value:[{name,objectId:tagObject,peeledObjectId:peeled}]}));
+  const restore=inputs({repositoryId:'repo',commitSha:expected,expectedSha:expected,refName:'v1',refType:kind});
+  try{
+   if(pass)assert.equal((await actions.verify(api)).match,true);
+   else await assert.rejects(()=>actions.verify(api),/expected/);
+   assert.equal(calls.find(c=>c.url.pathname.endsWith('/refs')).url.searchParams.get('peelTags'),kind==='tag'?'true':null);
+  }finally{restore()}
+ }
+});
+test('GitTag is idempotent for annotated tags, including concurrent creation',async()=>{
+ const name='refs/tags/v1',tagObject='c'.repeat(40);
+ for(const race of [false,true])for(const same of [true,false]){
+  let reads=0;
+  const {api,calls}=fake(({url,method})=>{
+   if(url.pathname.endsWith('/commits/'+SHA1))return {commitId:SHA1};
+   if(method==='POST')return {value:[{success:false,updateStatus:'staleOldObjectId'}]};
+   assert.equal(url.searchParams.get('peelTags'),'true');
+   reads++;
+   return {value:race&&reads===1?[]:[{name,objectId:tagObject,peeledObjectId:same?SHA1:SHA2}]};
+  });
+  if(same)assert.equal((await api.createRef('repo',name,SHA1,false)).status,'unchanged');
+  else await assert.rejects(()=>api.createRef('repo',name,SHA1,false),/another commit|Failed to create/);
+  assert.equal(calls.filter(c=>c.method==='POST').length,race?1:0);
+ }
+});

@@ -41,3 +41,35 @@ test('Existing release metadata rejects mismatched tag, digest, duplicate fields
  }
  const mismatch=run(good,'d'.repeat(40));assert.equal(mismatch.status,1);assert.match(mismatch.stderr,/tag commit mismatched/);
 });
+
+test('GitHub release reuse executes provenance, ancestry and shipped-source gates without writes',{skip:process.platform!=='linux'},t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'release-reuse-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const scripts=path.join(dir,'.github/scripts');fs.mkdirSync(scripts,{recursive:true});
+ for(const name of ['github-release.sh','download-marketplace-vsix.sh'])fs.copyFileSync(path.resolve(__dirname,'../.github/scripts',name),path.join(scripts,name));
+ const sha='a'.repeat(40),prior='b'.repeat(40),repo='pitinga/azure-pipelines-tasks-git',asset='pitinga.azure-pipelines-tasks-git-1.0.9.vsix';
+ fs.writeFileSync(path.join(dir,'package.json'),'{"version":"1.0.9"}');
+ fs.writeFileSync(path.join(dir,'vss-extension.json'),JSON.stringify({version:'1.0.9',id:'azure-pipelines-tasks-git',publisher:'pitinga',public:true,contributions:[]}));
+ fs.writeFileSync(path.join(dir,'LICENSE'),'fixture license');
+ const zip=spawnSync('python3',['-c','import zipfile; z=zipfile.ZipFile("fixture.vsix","w"); z.writestr("LICENSE","fixture license"); z.writestr("extension.vsixmanifest",\'<PackageManifest><Identity Id="azure-pipelines-tasks-git" Publisher="pitinga" Version="1.0.9"/></PackageManifest>\'); z.close()'],{cwd:dir,encoding:'utf8'});
+ assert.equal(zip.status,0,zip.stderr);
+ const digest=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(dir,'fixture.vsix'))).digest('hex');
+ const release={tag_name:'v1.0.9',draft:false,prerelease:false,body:'CI run: 123\nSource commit: '+prior+'\nSHA-256: '+digest,assets:[{name:asset,state:'uploaded',digest:'sha256:'+digest}]};
+ const ci=id=>({id,name:'Validate and Package',status:'completed',conclusion:'success',head_sha:id===456?sha:prior,head_branch:'main',head_repository:{full_name:repo},event:'push'});
+ fs.writeFileSync(path.join(dir,'current.json'),JSON.stringify(ci(456)));
+ fs.writeFileSync(path.join(dir,'git'),'#!/bin/sh\ncase "$1" in rev-parse) printf "%s\\n" "$CURRENT_SHA";; fetch|cat-file) exit 0;; merge-base) exit "$ANCESTRY";; diff) exit "$CHANGED";; *) exit 88;; esac\n',{mode:0o755});
+ fs.writeFileSync(path.join(dir,'gh'),'#!/bin/sh\nprintf "%s\\n" "$*" >> "$RUNNER_TEMP/gh.log"\ncase "$1 $2" in "release view") exit 0;; "release download") cp "$RUNNER_TEMP/fixture.vsix" "dist/'+asset+'";; "api repos/'+repo+'/actions/runs/456") cat "$RUNNER_TEMP/current.json";; "api repos/'+repo+'/actions/runs/123") cat "$RUNNER_TEMP/prior.json";; "api repos/'+repo+'/releases/tags/v1.0.9") cat "$RUNNER_TEMP/release.json";; "api repos/'+repo+'/git/ref/tags/v1.0.9") cat "$RUNNER_TEMP/tag.json";; *) exit 88;; esac\n',{mode:0o755});
+ const run=({tag=prior,metadata=release,approved=ci(123),ancestry=0,changed=0}={})=>{
+  fs.rmSync(path.join(dir,'dist'),{recursive:true,force:true});
+  fs.writeFileSync(path.join(dir,'gh.log'),'');
+  fs.writeFileSync(path.join(dir,'release.json'),JSON.stringify(metadata));
+  fs.writeFileSync(path.join(dir,'prior.json'),JSON.stringify(approved));
+  fs.writeFileSync(path.join(dir,'tag.json'),JSON.stringify({object:{type:'commit',sha:tag}}));
+  const result=spawnSync('bash',[path.join(scripts,'github-release.sh')],{cwd:dir,encoding:'utf8',env:{...process.env,PATH:dir+path.delimiter+process.env.PATH,RUNNER_TEMP:dir,GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',APPROVED_RUN_ID:'456',CURRENT_SHA:sha,ANCESTRY:String(ancestry),CHANGED:String(changed)}});
+  assert.doesNotMatch(fs.readFileSync(path.join(dir,'gh.log'),'utf8'),/release create|api -X POST|run download/);
+  return result;
+ };
+ const ok=run();assert.equal(ok.status,0,ok.stderr);assert.match(ok.stdout,/passed provenance and VSIX validation/);
+ for(const scenario of [{tag:sha},{ancestry:1},{changed:1},{approved:{...ci(123),head_sha:sha}},{metadata:{...release,assets:[]}}]){
+  const bad=run(scenario);assert.notEqual(bad.status,0,bad.stdout);
+ }
+});

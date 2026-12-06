@@ -1,6 +1,13 @@
 'use strict';
 const {sha,refName} = require('./runtime');
 const ZERO='0'.repeat(40),API_VERSION='7.1';
+// Azure returns a tag object ID for annotated tags; compare the peeled commit.
+function refCommit(name,ref) {
+  const peeled=name.startsWith('refs/tags/')&&ref?.peeledObjectId;
+  const id=peeled&&peeled!==ZERO?peeled:ref?.objectId;
+  if(!sha(id))throw new Error('Git reference does not point to a valid SHA.');
+  return id.toLowerCase();
+}
 function normalizeAzureAddress(address) {
   let parsed;
   try { parsed=new URL(String(address||'').trim()); }
@@ -90,17 +97,16 @@ class AzureClient {
     if (v.versionType==='commit') {await this.commit(repo,v.version);return v.version.toLowerCase();}
     const ref=await this.ref(repo,refName(v.version,v.versionType==='tag'?'tag':'branch'),v.versionType==='tag');
     if(!ref)throw new Error('Git reference not found: '+v.versionType+':'+v.version);
-    const resolved=v.versionType==='tag'&&ref.peeledObjectId?ref.peeledObjectId:ref.objectId;
-    if(!sha(resolved))throw new Error('Git reference does not point to a valid SHA.');
-    return resolved.toLowerCase();
+    return refCommit(refName(v.version,v.versionType==='tag'?'tag':'branch'),ref);
   }
   async createRef(repo,name,commitId,dryRun) {
     if(!sha(commitId))throw new Error('Invalid commit SHA.');
     await this.commit(repo,commitId);
-    const exists=await this.ref(repo,name);
+    const peel=name.startsWith('refs/tags/');
+    const exists=await this.ref(repo,name,peel);
     if(exists) {
-      if(exists.objectId.toLowerCase()===commitId.toLowerCase())return {status:'unchanged',name,commit:commitId};
-      throw new Error('Ref already exists and points to another commit: '+name+' ('+exists.objectId+'). No changes made.');
+      if(refCommit(name,exists)===commitId.toLowerCase())return {status:'unchanged',name,commit:commitId};
+      throw new Error('Ref already exists and points to another commit: '+name+' ('+refCommit(name,exists)+'). No changes made.');
     }
     if(dryRun)return {status:'dry-run',name,commit:commitId};
     try {
@@ -111,8 +117,8 @@ class AzureClient {
       // The conditional write may have lost a race or its response was lost.
       // A second read can establish success without performing another write.
       let current;
-      try { current=await this.ref(repo,name); } catch { throw error; }
-      if(sha(current?.objectId)&&current.objectId.toLowerCase()===commitId.toLowerCase()) {
+      try { current=await this.ref(repo,name,peel); } catch { throw error; }
+      if(current&&refCommit(name,current)===commitId.toLowerCase()) {
         return {status:'unchanged',name,commit:commitId};
       }
       throw error;
@@ -150,4 +156,4 @@ class AzureClient {
     return this.request('POST',this.git(repo)+'/pullrequests',{body:data});
   }
 }
-module.exports={AzureClient,collectionDetails,normalizeAzureAddress,ZERO,API_VERSION};
+module.exports={refCommit,AzureClient,collectionDetails,normalizeAzureAddress,ZERO,API_VERSION};

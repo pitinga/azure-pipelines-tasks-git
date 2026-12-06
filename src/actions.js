@@ -1,6 +1,7 @@
 'use strict';
 const {input,required,yes,number,variable,save,refName,versionInput,sha,tagFromRelease}=require('./runtime');
 const {releaseVersionName,targets,one}=require('./releases');
+const {refCommit}=require('./azure');
 function opts() {
   return {repositoryId:input('repositoryId'),commitSha:input('commitSha'),artifactAliases:input('artifactAliases')};
 }
@@ -42,10 +43,11 @@ async function verify(api) {
   const name=refName(required('refName'),kind);
   const expected=input('expectedSha') || target.commit;
   if(!sha(expected))throw new Error('expectedSha must contain 40 hexadecimal characters.');
-  const current=await api.ref(target.repo,name);
+  const current=await api.ref(target.repo,name,kind==='tag');
   if(!current)throw new Error('Ref does not exist: '+name);
-  if(current.objectId.toLowerCase()!==expected.toLowerCase()) {
-    throw new Error(name+' points to '+current.objectId+', expected '+expected);
+  const actual=refCommit(name,current);
+  if(actual!==expected.toLowerCase()) {
+    throw new Error(name+' points to '+actual+', expected '+expected);
   }
   variable('GitVerifiedSha',expected);
   return output('GitVerify',{name,expected,match:true,repositoryId:target.repo});

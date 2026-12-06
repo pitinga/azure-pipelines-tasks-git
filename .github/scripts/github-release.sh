@@ -36,7 +36,7 @@ if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
   prior=$(cat "$RUNNER_TEMP/marketplace-sha")
   git cat-file -e "$prior^{commit}"
   git merge-base --is-ancestor "$prior" "$sha"
-  git diff --quiet "$prior" "$sha" -- src tasks scripts/build.js package.json vss-extension.json LICENSE || {
+  git diff --quiet "$prior" "$sha" -- src tasks scripts/build.js package.json vss-extension.json LICENSE overview.md images || {
     echo "::error::Published version has changed shipped sources; increment the version"
     exit 1
   }
