@@ -75,10 +75,10 @@ class AzureClient {
     return text ? JSON.parse(text) : {};
   }
   git(repo) {if(!repo)throw new Error('Repository ID not set.');return 'git/repositories/'+encodeURIComponent(repo);}
-  async ref(repo,name) {
+  async ref(repo,name,peelTags=false) {
     const type=name.startsWith('refs/tags/')?'tags/':'heads/';
     const fragment=name.slice(5);
-    const resp=await this.request('GET',this.git(repo)+'/refs',{query:{filter:fragment,'$top':'1000'}});
+    const resp=await this.request('GET',this.git(repo)+'/refs',{query:{filter:fragment,'$top':'1000',...(peelTags?{peelTags:'true'}:{})}});
     return (resp.value||[]).find(x=>x.name===name)||null;
   }
   async commit(repo,id) {
@@ -88,10 +88,11 @@ class AzureClient {
   async resolve(repo,version) {
     const v=typeof version==='string' ? require('./runtime').versionInput(version):version;
     if (v.versionType==='commit') {await this.commit(repo,v.version);return v.version.toLowerCase();}
-    const ref=await this.ref(repo,refName(v.version,v.versionType==='tag'?'tag':'branch'));
+    const ref=await this.ref(repo,refName(v.version,v.versionType==='tag'?'tag':'branch'),v.versionType==='tag');
     if(!ref)throw new Error('Git reference not found: '+v.versionType+':'+v.version);
-    if(!sha(ref.objectId))throw new Error('Git reference does not point to a valid SHA.');
-    return ref.objectId.toLowerCase();
+    const resolved=v.versionType==='tag'&&ref.peeledObjectId?ref.peeledObjectId:ref.objectId;
+    if(!sha(resolved))throw new Error('Git reference does not point to a valid SHA.');
+    return resolved.toLowerCase();
   }
   async createRef(repo,name,commitId,dryRun) {
     if(!sha(commitId))throw new Error('Invalid commit SHA.');
@@ -102,9 +103,20 @@ class AzureClient {
       throw new Error('Ref already exists and points to another commit: '+name+' ('+exists.objectId+'). No changes made.');
     }
     if(dryRun)return {status:'dry-run',name,commit:commitId};
-    const result=await this.request('POST',this.git(repo)+'/refs',{body:[{name,oldObjectId:ZERO,newObjectId:commitId}]});
-    const update=Array.isArray(result)?result[0]:(result.value||[])[0];
-    if(!update || !update.success)throw new Error('Failed to create '+name+': '+String(update?.updateStatus||update?.customMessage||'unknown response'));
+    try {
+      const result=await this.request('POST',this.git(repo)+'/refs',{body:[{name,oldObjectId:ZERO,newObjectId:commitId}]});
+      const update=Array.isArray(result)?result[0]:(result.value||[])[0];
+      if(!update || !update.success)throw new Error('Failed to create '+name+': '+String(update?.updateStatus||update?.customMessage||'unknown response'));
+    } catch(error) {
+      // The conditional write may have lost a race or its response was lost.
+      // A second read can establish success without performing another write.
+      let current;
+      try { current=await this.ref(repo,name); } catch { throw error; }
+      if(sha(current?.objectId)&&current.objectId.toLowerCase()===commitId.toLowerCase()) {
+        return {status:'unchanged',name,commit:commitId};
+      }
+      throw error;
+    }
     return {status:'created',name,commit:commitId};
   }
   async diff(repo,base,target,max) {

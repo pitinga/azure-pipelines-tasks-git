@@ -97,13 +97,16 @@ async function changelog(api) {
   // The previous commitsbatch compareVersion query returned no commits
   // for valid parent -> child pairs in Azure Repos. Use the validated diff
   // aheadCount and request target history independently instead.
-  const diff=await api.diff(target.repo,base,version,1);
+  // Resolve moving references once; all subsequent requests use immutable commits.
+  const baseSha=sha(base)?base.toLowerCase():await api.resolve(target.repo,base);
+  const targetSha=sha(version)?version.toLowerCase():await api.resolve(target.repo,version);
+  const diff=await api.diff(target.repo,baseSha,targetSha,1);
   const ahead=diff?.aheadCount;
   if(!Number.isSafeInteger(ahead)||ahead<0)throw new Error('GitChangelog: comparison did not return a valid aheadCount.');
   const requested=Math.min(limit,ahead);
   let commits=[];
   if(requested>0) {
-    const raw=await api.commits(target.repo,version,requested);
+    const raw=await api.commits(target.repo,targetSha,requested);
     const fetched=Array.isArray(raw)?raw:raw?.value;
     if(!Array.isArray(fetched)||fetched.length<requested) {
       throw new Error('GitChangelog: history returned '+(Array.isArray(fetched)?fetched.length:'invalid data')+' commit(s), expected '+requested+'. Report not generated.');
@@ -112,14 +115,13 @@ async function changelog(api) {
     if(commits.some(c=>!sha(c.commitId))) {
       throw new Error('GitChangelog: history contains a missing or invalid commitId.');
     }
-    // For explicit SHA targets, the first item must be the exact target,
-    // not a stale branch HEAD or a different part of the history.
-    if(sha(version)&&commits[0].commitId.toLowerCase()!==version.toLowerCase()) {
+    // The first item must match the immutable target, including resolved refs.
+    if(commits[0].commitId.toLowerCase()!==targetSha) {
       throw new Error('GitChangelog: first returned commit differs from target SHA.');
     }
   }
   const groups=groupCommits(commits);
-  const lines=['# Changelog','','**Base:** '+base+'  ','**Target:** '+version,''];
+  const lines=['# Changelog','','**Base:** '+base+'  ','**Target:** '+version,'**Resolved base:** '+baseSha+'  ','**Resolved target:** '+targetSha,''];
   if(!commits.length)lines.push('_No new commits between versions._','');
   for(const [group,items] of Object.entries(groups)) {
     if(!items.length)continue;
@@ -131,7 +133,7 @@ async function changelog(api) {
   const md=lines.join('\n')+'\n';
   save(input('outputFile'),md,yes('overwrite'));
   variable('GitChangelogCount',commits.length);
-  return output('GitChangelog',{base,target:version,count:commits.length,aheadCount:ahead,
+  return output('GitChangelog',{base,target:version,baseSha,targetSha,count:commits.length,aheadCount:ahead,
     isTruncated:ahead>commits.length,groups,markdown:input('outputFile')?'saved':md});
 }
 async function status(api) {

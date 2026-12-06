@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9
+
+- Resolve changelog references to immutable commits before requesting differences and history.
+- Re-read conditional ref creation failures to recognize a concurrent same-commit result.
+- Remove hard-coded exceptions that permitted deletion of unmerged PR branches.
+
 ## 1.0.8
 
 - Add the direct Marketplace link to the companion Flyway OSS extension. Documentation-only update.

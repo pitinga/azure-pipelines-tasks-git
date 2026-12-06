@@ -108,7 +108,7 @@ GitMerge requires exactly one active PR for the source and target. Set confirmMe
 - Classic Release compare, verify, changelog and PR operations require an unambiguous repository selection. Use artifactAliases to select a build artifact.
 - Automatic discovery supports only Build artifacts with repository.type=TfsGit in the current project.
 - Tags are lightweight, not annotated or signed.
-- Changelog gets aheadCount from diffs/commits and fetches target history independently via GET /commits (the compareVersion filter returned empty results in tested Azure Repos cases). It limits output to maxCommits, groups feat: and fix: commits, puts others in Other and fails on incomplete or inconsistent history. Full pagination is not supported.
+- Changelog resolves branch and tag references to immutable commit SHAs, gets aheadCount from diffs/commits and fetches target history independently via GET /commits (the compareVersion filter returned empty results in tested Azure Repos cases). It limits output to maxCommits, groups feat: and fix: commits, puts others in Other and fails on incomplete or inconsistent history. Full pagination is not supported.
 - Compare limits results to maxChanges and marks truncation.
 - Compare and changelog protect existing reports: overwrite: true permits replacing only an independent regular file. Symbolic and hard links are refused. Report publication is atomic.
 - Tasks do not perform checkout, local merge or force-push. Pipelines may perform checkout separately.

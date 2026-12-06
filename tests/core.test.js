@@ -44,7 +44,7 @@ test('task manifests contain 8 unique Node24-only handlers',()=>{
  const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'vss-extension.json')));
  assert.equal(manifest.publisher,'pitinga');
  assert.equal(manifest.public,true);
- assert.equal(manifest.version,'1.0.8');
+ assert.equal(manifest.version,'1.0.9');
  assert.equal(manifest.contributions.length,8);
 });
 test('validates Git refs including injection and whitespace',()=>{
@@ -314,4 +314,55 @@ test('Azure DevOps URL validation refuses untrusted or non-HTTPS endpoints',()=>
  for(const url of ['http://dev.azure.com/GrupoZaffari/','https://dev.azure.com.evil.test/GrupoZaffari','https://attacker.vsrm.visualstudio.com.evil.test/','https://vsrm.dev.azure.com/','https://dev.azure.com:8443/GrupoZaffari','https://user:pass@dev.azure.com/GrupoZaffari']) {
   assert.throws(()=>normalizeAzureAddress(url));
  }
+});
+
+test('conditional ref creation re-reads the ref and only accepts the same commit',async()=>{
+ for(const actual of [SHA1,SHA2,null]){
+  let reads=0;
+  const {api,calls}=fake(({url,method})=>{
+   if(method==='GET'&&url.pathname.endsWith('/commits/'+SHA1))return {commitId:SHA1};
+   if(method==='GET'&&url.pathname.endsWith('/refs'))return {value:++reads===1||actual===null?[]:[{name:'refs/tags/race',objectId:actual}]};
+   if(method==='POST')return {value:[{success:false,updateStatus:'staleOldObjectId'}]};
+   throw new Error('Unexpected REST API call');
+  });
+  if(actual===SHA1)assert.equal((await api.createRef('repo','refs/tags/race',SHA1,false)).status,'unchanged');
+  else await assert.rejects(()=>api.createRef('repo','refs/tags/race',SHA1,false),/Failed to create/);
+  assert.equal(calls.filter(c=>c.method==='POST').length,1);
+  assert.equal(reads,2);
+ }
+});
+test('changelog snapshots moving references and peels annotated tags before history requests',async()=>{
+ const moved='c'.repeat(40),tagObject='d'.repeat(40);
+ let branchReads=0;
+ const {api,calls}=fake(({url})=>{
+  if(url.pathname.endsWith('/refs')){
+   if(url.searchParams.get('filter')==='tags/base'){
+    assert.equal(url.searchParams.get('peelTags'),'true');
+    return {value:[{name:'refs/tags/base',objectId:tagObject,peeledObjectId:SHA1}]};
+   }
+   if(url.searchParams.get('filter')==='heads/target')return {value:[{name:'refs/heads/target',objectId:++branchReads===1?SHA2:moved}]};
+  }
+  if(url.pathname.endsWith('/diffs/commits')){
+   assert.equal(url.searchParams.get('baseVersion'),SHA1);assert.equal(url.searchParams.get('targetVersion'),SHA2);
+   assert.equal(url.searchParams.get('baseVersionType'),'commit');assert.equal(url.searchParams.get('targetVersionType'),'commit');
+   return {aheadCount:1};
+  }
+  if(url.pathname.endsWith('/commits')){
+   assert.equal(url.searchParams.get('searchCriteria.itemVersion.version'),SHA2);
+   return {value:[{commitId:SHA2,comment:'fix: stable snapshot'}]};
+  }
+  throw new Error('Unexpected REST API call');
+ });
+ const restore=inputs({repositoryId:'repo',commitSha:SHA2,baseVersion:'tag:base',targetVersion:'branch:target',outputFile:''});
+ try{
+  const result=await actions.changelog(api);
+  assert.equal(result.baseSha,SHA1);assert.equal(result.targetSha,SHA2);
+  assert.equal(branchReads,1);
+  assert.equal(calls.length,4);
+ }finally{restore()}
+});
+test('branch cleanup has no exception allowing unmerged PR deletion',()=>{
+ const workflow=fs.readFileSync(path.join(ROOT,'.github/workflows/branch-hygiene.yml'),'utf8');
+ assert.doesNotMatch(workflow,/not pr\.get\("merged_at"\)/);
+ assert.match(workflow,/if pr\.get\("merged_at"\) and pr\.get\("merge_commit_sha"\)/);
 });
