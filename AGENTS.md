@@ -22,3 +22,22 @@ Example prompts:
 @microsoft-azure-skills Audit task.json, handler/runtime compatibility, Agent.ToolsDirectory, error handling and Azure Pipelines documentation; propose evidence-backed fixes.
 @typescript-skills Review a specifically authorized JavaScript type-checking/JSDoc or TypeScript interoperability change; do not migrate the repository or add dependencies automatically.
 ```
+
+## Additional automatic engineering Skills
+
+Consult relevant installed Skills automatically for questions, implementation, troubleshooting, planning and review; no owner @ mention is required. Combine with the previously documented Azure and conditional TypeScript Skills as applicable.
+
+- `@github-skills`: `github-actions-hardening`, `github-actions-efficiency`, `diagnose-ci-gate`, `pr-address-feedback` for CI, PRs and Copilot feedback. Preserve required checks, release provenance, current authentication and the global CI cycle budget; no extra runs or publishing merely because a Skill recommends them.
+- `@engineering-governance-skills`: `create-agentsmd`, `create-implementation-plan`, `update-implementation-plan`, `docs-sync-audit` for documentation, roadmap/handoff and evidence consistency.
+- `@security-quality-skills`: `security-review`, `secret-scanning`, `test-gap-audit`, `agent-supply-chain` for Azure Repos Git trust boundaries, dependency integrity, permissions, failure modes and meaningful regression tests. Review scanner/native CLI evidence where applicable; these Skills are not scanners.
+- `@python-skills`: only for existing Python verification/documentation tools, when relevant; do not replace Node 24 task logic or introduce pytest/Ruff automatically.
+- Keep Azure Repos Git semantics distinct from GitHub workflows; GitHub Skills must not replace Azure DevOps REST/OIDC guidance.
+
+New adapters reference [Awesome Copilot (MIT)](https://github.com/github/awesome-copilot/tree/8d5f0a6ce22af2bf95525d1a547fc59793f5cf9e), `skills/<name>/SKILL.md`. Follow the existing pinned-source, fallback, explicit authorization and trust-boundary rules. Do not install upstream scripts, hooks, MCP or tools, expose secrets, bypass checks or change public contracts, versions or release gates. Record actual Skills, source revision, validation and limitations. Select other plugins only when the task genuinely involves their technology.
+
+Example prompts (not shell commands):
+```text
+@github-skills @security-quality-skills Review CI and Copilot findings for Azure Repos Git; preserve required checks and avoid redundant runs.
+@engineering-governance-skills Audit AGENTS.md, documentation and handoff against actual implementation.
+@microsoft-azure-skills @security-quality-skills Review Azure Repos Git input validation, native CLI/REST contracts and Node 24 tests.
+```
